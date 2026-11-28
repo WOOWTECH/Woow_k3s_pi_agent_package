@@ -637,6 +637,14 @@ Bundled software keeps its own licence: `@agegr/pi-web`, `@earendil-works/pi-cod
   <sub>Built by <a href="https://github.com/WOOWTECH">WOOWTECH</a> &bull; Powered by k3s</sub>
 </p>
 
+## Agent Connect 0.1.28 — official Paseo 0.18.1, paired with Omnigent 0.3.43
+
+The image pairs [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin) 0.1.28 (source `5f93b865a63a64bbacbdd9a0401c96575d726111`) with Omnigent plugin 0.3.43 (source `90a8fb6f21224bfef494fb4db9111016a9340c82`) and runs official Paseo 0.18.1 (runtime `0.18.1-r1-5c179b2ea977`). Details: [docs/AGENT_CONNECT_0.1.28_PAIR.md](docs/AGENT_CONNECT_0.1.28_PAIR.md).
+
+- **Paseo 0.18.1 first start.** A running 0.17.5 daemon keeps serving with `RESTART_REQUIRED` until it is stopped and started. The daemon identity, pairing, workspaces, Tasks and config are kept.
+- **Paseo stays off where it was off.** Upgrading from Agent Connect 0.1.4–0.1.23 no longer turns on a Paseo the host had switched off (pi-paseo-plugin #29).
+- **The two plugins move together.** Omnigent 0.3.43 accepts only Agent Connect 0.1.28; the image installs both, and a rollback returns both.
+
 ## Agent Connect 0.1.27-rc.3 — official Paseo app, whole Better Paseo builtin and daemon 0.17.5-r3
 
 The coordinated candidate pairs [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin) 0.1.27-rc.3 (source `88857bd86a4bf982aef6d85122f16b7d4a03d009`) with Omnigent plugin 0.3.42-rc.3 (source `828d136eca97f9f985250b14be3e43715ec2bf4d`), and carries official Paseo 0.17.5 (runtime `0.17.5-r3-8664f2c3f8f5`). The product-managed Better Paseo 1.7.0 is the exact whole builtin from smart commit `2b012f9f91377908c75b076c40a5917c712b66aa` (builtin SHA-256 `ecfd6599fead8aab92a06c12123230c2df76c70ae211b24e5dd0f301e8e4fa2d`); Tasks are enabled and chat enhancements/self-update are disabled. The RC archives are unpublished candidate inputs and this is not a built or published root image. PaaS BASE remains unchanged until an accepted root image has a real index digest; PaaS then consumes that exact `tag@sha256` in its separate derivative. See [image publication](docs/IMAGE_PUBLICATION.md).

@@ -606,6 +606,14 @@ EOF
   <sub>由 <a href="https://github.com/WOOWTECH">WOOWTECH</a> 用心打造 &bull; 基於 k3s</sub>
 </p>
 
+## Agent Connect 0.1.28 — 官方 Paseo 0.18.1，配對 Omnigent 0.3.43
+
+映像把 [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin) 0.1.28（source `5f93b865a63a64bbacbdd9a0401c96575d726111`）和 Omnigent 插件 0.3.43（source `90a8fb6f21224bfef494fb4db9111016a9340c82`）配成一對，執行官方 Paseo 0.18.1（runtime `0.18.1-r1-5c179b2ea977`）。細節見 [docs/AGENT_CONNECT_0.1.28_PAIR.md](docs/AGENT_CONNECT_0.1.28_PAIR.md)。
+
+- **Paseo 0.18.1 首次啟動。** 還在執行的 0.17.5 daemon 會繼續服務並回報 `RESTART_REQUIRED`，停止再啟動後才換版。daemon 身分、配對、工作區、Tasks 和設定都會保留。
+- **關著的 Paseo 維持關著。** 從 Agent Connect 0.1.4–0.1.23 升級時，不會再把主機原本關掉的 Paseo 打開（pi-paseo-plugin #29）。
+- **兩個插件一起換。** Omnigent 0.3.43 只接受 Agent Connect 0.1.28；映像會同時安裝兩者，退回時也一起退回。
+
 ## Agent Connect 0.1.27-rc.3 — 官方 Paseo 應用程式、完整 Better Paseo 內建外掛與 daemon 0.17.5-r3
 
 此協同候選將 [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin) 0.1.27-rc.3（source `88857bd86a4bf982aef6d85122f16b7d4a03d009`）與 Omnigent 插件 0.3.42-rc.3（source `828d136eca97f9f985250b14be3e43715ec2bf4d`）配成精確組合，官方 Paseo 為 0.17.5（runtime `0.17.5-r3-8664f2c3f8f5`）。產品管理的 Better Paseo 1.7.0 使用 smart commit `2b012f9f91377908c75b076c40a5917c712b66aa` 的完整 builtin（SHA-256 `ecfd6599fead8aab92a06c12123230c2df76c70ae211b24e5dd0f301e8e4fa2d`）；Tasks 預設開啟，聊天增強與自動更新關閉。RC 套件尚未發布，這也不是已建置或發布的根映像。在已驗收根映像取得真實 index digest 前，PaaS BASE 維持原值；之後 PaaS 才以該精確 `tag@sha256` 建置獨立衍生映像。詳見[映像發布流程](docs/IMAGE_PUBLICATION.md)。

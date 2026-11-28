@@ -3,12 +3,12 @@
   "beforeSha256": "2a80d492f6f844a8da0e7dbb3e8aaec396a2bbd525f6d042ddc3cf2eed6bccc6",
   "canonicalPublicationSha256": "93ac8618fe64329872681f1eb6a94146c249e101458ed8e8af72dc0bca19abd8",
   "coreVersion": "0.16.0",
-  "pluginArchiveSha256": "7ffa8983e3bb2d9790f3122fd53db3e7adca4e24aed33f37aa4cc86bbeea5bb5",
+  "pluginArchiveSha256": "a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420",
   "pluginFiles": {
     "CHANGELOG.md": {
-      "bytes": 9867,
+      "bytes": 10549,
       "mode": 420,
-      "sha256": "6a2e8329feb10ef293caf72d764bd4e5cf3bc63601ca03eff675d35c6f5a4a46"
+      "sha256": "63ddaf60b31698bc766b1a3377632c694bf17471c3a08a6b867e216b7335d8aa"
     },
     "LICENSE": {
       "bytes": 1065,
@@ -16,9 +16,9 @@
       "sha256": "f6980fa254a9734d6bac74df136fa8a931f3dae4dd11bfc7e5f50454a021a218"
     },
     "README.md": {
-      "bytes": 32145,
+      "bytes": 32256,
       "mode": 420,
-      "sha256": "7a2ce8849c92aa1fd5dd5ef777ec98a3485cfc13456c138ec1c12008800e194c"
+      "sha256": "459e4a371664674c5a4e800b158756530c39ec5f70f1c3ca98ce4cd01e8a81a9"
     },
     "bin/check.mjs": {
       "bytes": 1109,
@@ -83,7 +83,7 @@
     "integrations/pi-web/combined.adapter-meta.json": {
       "bytes": 784,
       "mode": 420,
-      "sha256": "24da203e268ed279f9aa8e12262699d0e96dbbe5d1eea9d65eede99550817f70"
+      "sha256": "813e52d665e64fb5b4a756ac02d95b4a87aa41b4245dcb5e4dbf5c9d822eb7fe"
     },
     "integrations/pi-web/combined.adapter.patch": {
       "bytes": 485621,
@@ -93,7 +93,7 @@
     "package.json": {
       "bytes": 1722,
       "mode": 420,
-      "sha256": "f3c7f39c8fa79d937fb514270c294946854fa5970b7a437f8c1a7bbfe79060f8"
+      "sha256": "2315907df44fc69a5089c47f29c1796eb1d54c0caccab50ef74bdc01b02579dd"
     },
     "src/acceptance.mjs": {
       "bytes": 2609,
@@ -191,6 +191,6 @@
       "sha256": "68438fc856b3742246d720ab29f250f8c3bfb612cb7f33bc63674a7d99b8debb"
     }
   },
-  "pluginVersion": "0.3.42",
+  "pluginVersion": "0.3.43",
   "schema": "standalone-k3s-maintenance-gate-pins/v1"
 }

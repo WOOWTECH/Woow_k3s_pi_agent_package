@@ -1,4 +1,4 @@
-# Agent Connect coordinated release candidate — 2026-11-27
+# Agent Connect coordinated release candidate — 2026-11-29
 
 This isolated root-image companion pins the exact peer-matched stable release archives.
 It remains unpublished: no OCI image was built or published, and no PaaS
@@ -6,12 +6,13 @@ BASE digest or mirror was changed.
 
 | Input | Candidate | Source head | Archive SHA-256 |
 | --- | --- | --- | --- |
-| `@woowtech/pi-paseo` (Agent Connect) | 0.1.27 | `053a39a7b72e83787a419b97206adc34f45e35bb` (source/archive commit) | `aecf3bdff1505d3745ddc694f1e50fead50a0fc19b3fa2c82205174917143b6f` |
-| `@woowtech/pi-omnigent-plugin` | 0.3.42 | `7b56ad586711e6a707c6c3f36ff5dc5fef2790a4` | `7ffa8983e3bb2d9790f3122fd53db3e7adca4e24aed33f37aa4cc86bbeea5bb5` |
-| Combined Pi Web 0.10 adapter | 0.3.42 | bound to both heads above | `8d55d6824307023eed5ead7fa89080650d3981fae1746378db9a400fab8a9632` |
+| `@woowtech/pi-paseo` (Agent Connect) | 0.1.28 | `5f93b865a63a64bbacbdd9a0401c96575d726111` (source/archive commit) | `da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0` |
+| `@woowtech/pi-omnigent-plugin` | 0.3.43 | `90a8fb6f21224bfef494fb4db9111016a9340c82` | `a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420` |
+| Combined Pi Web 0.10 adapter | 0.3.43 | bound to both heads above | `8d55d6824307023eed5ead7fa89080650d3981fae1746378db9a400fab8a9632` |
 
-Agent Connect includes official Paseo `0.17.5`, runtime
-`0.17.5-r4-8664f2c3f8f5`, and the complete peer-matched a7 payload. Its adapter
+Agent Connect includes official Paseo `0.18.1`, runtime
+`0.18.1-r1-5c179b2ea977`, and the Better Paseo builtin rebuilt from woowtech-smart
+`15153f0c` ([pair note](AGENT_CONNECT_0.1.28_PAIR.md)). Its adapter
 SHA-256 is `22d3a604d0c3ddc9305afe07f9f68524bec906fddb16636c08ac2783b4442a6c`.
 The combined adapter metadata binds those exact versions and adapter digests.
 
