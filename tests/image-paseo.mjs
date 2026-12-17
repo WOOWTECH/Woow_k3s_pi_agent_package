@@ -106,6 +106,11 @@ try {
   for (const route of ['api/plugin-paseo', 'paseo', 'api/omnigent', 'omnigent', 'paseo-web']) assert.equal(fs.existsSync(routes + route), false, `no ${route} route is built into Pi Web`);
   for (const file of ['/usr/local/lib/pi-connect/launch.mjs', '/usr/local/lib/pi-paseo-ha/launch.mjs', '/usr/local/share/pi-paseo-ha/index.html'])
     assert.ok(fs.statSync(file).isFile(), file);
+  // The Agent Connect page's bridge finds what the k3s seed registered, through the SDK Pi Web loads.
+  const { findPlugin } = await import('/usr/local/lib/pi-paseo-ha/lifecycle.mjs');
+  const found = await findPlugin({ env });
+  assert.equal(found?.root, bundle, 'Settings → Agent Connect finds the seeded image plugin');
+  assert.equal(found.enabled, true);
   console.log('[build] pinned Paseo runtime, settings gateway pages and repeat registration OK');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 // An official git pin moves to the bundle before Pi Web starts, once, with a

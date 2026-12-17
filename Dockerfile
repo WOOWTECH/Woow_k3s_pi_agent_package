@@ -457,6 +457,7 @@ COPY tests/image-paseo.mjs /opt/woow/tests/image-paseo.mjs
 COPY tests/image-cli-sharing.mjs /opt/woow/tests/image-cli-sharing.mjs
 COPY tests/image-shared-sync-boundary.mjs /opt/woow/tests/image-shared-sync-boundary.mjs
 COPY tests/image-shared-mcp-adapter.mjs /opt/woow/tests/image-shared-mcp-adapter.mjs
+COPY tests/image-gateway-smoke.mjs /opt/woow/tests/image-gateway-smoke.mjs
 
 RUN chmod +x /usr/local/bin/pi \
              /usr/local/bin/pi-omnigent \
