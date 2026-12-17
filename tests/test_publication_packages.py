@@ -183,6 +183,22 @@ class AgentConnectPairingTests(unittest.TestCase):
                      'COPY --from=piweb-builder /opt/piweb-source /opt/piweb-source'):
             self.assertIn(step, DOCKERFILE)
 
+    def test_start_script_hands_off_to_the_settings_gateway_like_ha_and_podman(self):
+        start = (ROOT / 'rootfs/usr/local/bin/pi-web-start.sh').read_text()
+        commands = [line for line in start.splitlines() if line.strip() and not line.lstrip().startswith('#')]
+        self.assertEqual(commands[-1], 'exec node /usr/local/lib/pi-connect/launch.mjs')
+        self.assertNotRegex(start, r'(?m)^exec pi-web$')
+        self.assertIn('node /usr/local/lib/pi-web/prepare-preview.mjs', start)
+        # The PaaS overlay rewrites these lines by their content; they stay as they were.
+        for anchor in ('export PATH="${HOME}/.local/bin:${PATH}"', '    ln -sf "/usr/share/zoneinfo/${TZ}" /etc/localtime\n',
+                       '    echo "${TZ}" > /etc/timezone\n'):
+            self.assertIn(anchor, start)
+        # The gateway's Basic Auth would answer 401 to the kubelet probes and the PaaS auth proxy.
+        self.assertNotIn('PI_WEB_PASSWORD', start)
+        for name in ('pi-connect/gateway.mjs', 'pi-connect/launch.mjs', 'pi-launch/child-shutdown.mjs', 'pi-paseo-ha/launch.mjs',
+                     'pi-omnigent-ha/launch.mjs', 'pi-ai-accounts-ha/server.mjs', 'pi-ai-accounts-ha/disabled.mjs', 'pi-web/prepare-preview.mjs'):
+            self.assertTrue((ROOT / 'rootfs/usr/local/lib' / name).is_file(), name)
+
     def test_the_bundled_paseo_web_client_is_gone_from_both_archives(self):
         with tarfile.open(PACKAGES / AGENT_CONNECT['file']) as tar:
             names = set(tar.getnames())

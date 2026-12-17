@@ -152,8 +152,12 @@ test('prepare-preview copies the Next preview-props image file privately and ref
   assert.equal(`${missing.stdout}${missing.stderr}`.includes(secretsFor('m').previewModeId), false, 'secrets are never printed');
 });
 
-test('the image build wires server/preview-props.json like the prerender manifest', () => {
+test('the image build and start script wire server/preview-props.json like the prerender manifest', () => {
   const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
+  const start = fs.readFileSync('rootfs/usr/local/bin/pi-web-start.sh', 'utf8');
+  assert.match(start, /node \/usr\/local\/lib\/pi-web\/prepare-preview\.mjs \\\n {2}\/usr\/local\/lib\/node_modules\/@agegr\/pi-web\/\.next\/prerender-manifest\.image\.json \\\n {2}\/tmp\/pi-web-preview \\\n {2}\/usr\/local\/lib\/node_modules\/@agegr\/pi-web\/\.next\/server\/preview-props\.image\.json\n/,
+    'pi-web-start.sh must hand both image copies to prepare-preview');
+  assert.ok(start.indexOf('prepare-preview.mjs') < start.indexOf('exec node /usr/local/lib/pi-connect/launch.mjs'), 'prepared before Pi Web starts');
   assert.match(dockerfile, /test -f "\$ROOT\/\.next\/server\/preview-props\.json"/, 'a Next without the file must fail the build, not ship unrotated');
   assert.match(dockerfile, /mv "\$ROOT\/\.next\/server\/preview-props\.json" "\$ROOT\/\.next\/server\/preview-props\.image\.json"/);
   assert.match(dockerfile, /ln -s \/tmp\/pi-web-preview\/preview-props\.json "\$ROOT\/\.next\/server\/preview-props\.json"/);

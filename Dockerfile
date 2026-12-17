@@ -134,9 +134,10 @@ RUN set -euo pipefail; \
     node -e 'const p=require("/opt/woow/pi-omnigent-plugin/package.json"); if(p.name!=="@woowtech/pi-omnigent-plugin" || p.version!==process.argv[1]) throw Error("unexpected plugin release")' "${PI_OMNIGENT_VERSION}"; \
     rm /tmp/omnigent-plugin.tgz
 # Pin both plugin source and runtime lockfile. No package manager is needed to
-# install Paseo itself on a fresh tenant volume. Agent Connect and the Omnigent
-# plugin's combined Pi Web adapter must move together: the adapter pins exactly
-# one Agent Connect version (tests/image-paseo.mjs re-checks the pair in the image).
+# install Paseo itself on a fresh tenant volume. The Omnigent plugin's combined
+# Pi Web 0.10 adapter (no longer applied here) still names exactly one Agent
+# Connect version, so the two archives move together (tests/image-paseo.mjs
+# re-checks the pair in the image).
 ARG PI_PASEO_VERSION=0.1.28
 ARG PI_PASEO_SHA256=da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0
 COPY candidate-packages/woowtech-pi-paseo-${PI_PASEO_VERSION}.tgz /tmp/paseo-plugin.tgz
@@ -414,8 +415,9 @@ RUN set -euo pipefail; \
     binary="$(stat -c %s /opt/pi-clis/claude/node_modules/@anthropic-ai/claude-code/bin/claude.exe)"; \
     test $((tree - binary)) -le $((16 * 1024 * 1024)); \
     echo "[build] Claude Code ${claude_want} and Codex ${codex_want} preinstalled"
+# /usr/local/bin/pi-omnigent is a wrapper from rootfs (not a link to the plugin
+# CLI): it refuses the plugin's own Pi Web 0.10 setup commands, as on Podman.
 RUN ln -s /usr/local/lib/node_modules/@agegr/pi-web/node_modules /opt/woow/pi-omnigent-plugin/node_modules \
-    && ln -s /opt/woow/pi-omnigent-plugin/bin/cli.mjs /usr/local/bin/pi-omnigent \
     && ln -s /usr/local/lib/node_modules/@agegr/pi-web/node_modules /opt/woow/pi-paseo-plugin/node_modules \
     && ln -s /opt/woow/pi-paseo-plugin/bin/cli.mjs /usr/local/bin/pi-paseo
 ENV PI_OMNIGENT_PLUGIN_ROOT=/opt/woow/pi-omnigent-plugin \
@@ -457,6 +459,7 @@ COPY tests/image-shared-sync-boundary.mjs /opt/woow/tests/image-shared-sync-boun
 COPY tests/image-shared-mcp-adapter.mjs /opt/woow/tests/image-shared-mcp-adapter.mjs
 
 RUN chmod +x /usr/local/bin/pi \
+             /usr/local/bin/pi-omnigent \
              /usr/local/bin/pi-web-start.sh \
              /usr/local/bin/pi-shared-runtime-seed.sh \
              /usr/local/bin/pi-omnigent-seed.mjs \
@@ -464,6 +467,7 @@ RUN chmod +x /usr/local/bin/pi \
              /usr/local/bin/pi-shell.sh \
              /usr/local/bin/ttyd-start.sh \
              /usr/local/bin/video-tools-init.sh \
+    && sh -n /usr/local/bin/pi-omnigent \
     && test -x "$(command -v pi)" \
     && pi --version \
     && tmux -V \
