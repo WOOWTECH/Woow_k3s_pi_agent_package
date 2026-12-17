@@ -18,6 +18,15 @@ Verify:
 Reach it in-cluster (nothing else is published — pi-web's own port stays
 pod-internal so every request goes through the Host/Origin rewrite):
   http://{{ include "pi-agent.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.nginx.port }}
+
+Settings → Omnigent, Agent Connect and AI 帳號 come from the image's settings
+gateway on port {{ .Values.piWeb.port }} (Pi Web itself: 127.0.0.1:{{ include "pi-agent.upstreamPort" . }}).
+{{- if eq (include "pi-agent.aiAccountsEnabled" .) "true" }}
+AI 帳號 is on (piWeb.aiAccounts.enabled=true): it saves and switches Claude Code /
+Codex sign-ins on this volume.
+{{- else }}
+AI 帳號 is off (piWeb.aiAccounts.enabled=false): the tab shows a "not enabled" page.
+{{- end }}
 {{- if not .Values.cloudflare.enabled }}
 
 cloudflare.enabled=false: this release carries no tunnel. Public access comes

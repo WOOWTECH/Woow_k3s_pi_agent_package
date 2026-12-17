@@ -148,6 +148,40 @@ jobs:
           print("PASS stable 0.3.25 default, explicit tag/digest and instance pins, tunnel-only rendering")
           EOF
 
+      - name: Settings gateway, Pi Web loopback port and AI accounts switch
+        run: |
+          python3 - <<'EOF'
+          import subprocess, yaml
+
+          def render(*args):
+              return subprocess.run(["helm", "template", "t", "charts/pi-agent", *args], capture_output=True, text=True)
+
+          def pi_web_env(*args):
+              result = render(*args)
+              assert result.returncode == 0, result.stderr
+              docs = [d for d in yaml.safe_load_all(result.stdout) if d]
+              [container] = [c for d in docs if d["kind"] == "Deployment"
+                             for c in d["spec"]["template"]["spec"]["containers"] if c["name"] == "pi-web"]
+              return {e["name"]: e.get("value") for e in container["env"]}
+
+          env = pi_web_env()
+          assert (env["PI_WEB_PORT"], env["PI_WEB_UPSTREAM_PORT"], env["PI_AI_ACCOUNTS_ENABLED"]) == ("30141", "30143", "false"), env
+          # The gateway's Basic Auth would answer 401 to the kubelet probes.
+          assert "PI_WEB_PASSWORD" not in env
+          assert pi_web_env("--set", "piWeb.aiAccounts.enabled=true")["PI_AI_ACCOUNTS_ENABLED"] == "true"
+          assert pi_web_env("--set", "piWeb.upstreamPort=30150")["PI_WEB_UPSTREAM_PORT"] == "30150"
+          for bad in (("--set", "piWeb.upstreamPort=30141"), ("--set", "piWeb.upstreamPort=30142"),
+                      ("--set", "piWeb.upstreamPort=7681"), ("--set", "piWeb.upstreamPort=0"),
+                      ("--set", "piWeb.upstreamPort=65536"), ("--set-string", "piWeb.upstreamPort=abc"),
+                      ("--set-string", "piWeb.aiAccounts.enabled=true")):
+              result = render(*bad)
+              assert result.returncode != 0 and "piWeb." in result.stderr, (bad, result.stderr)
+          smoke = render("--show-only", "templates/tests/smoke.yaml").stdout
+          for route in ("/omnigent|", "/paseo/setup|", "/ai-accounts|PI_AI_ACCOUNTS_ENABLED=true"):
+              assert route in smoke, route
+          print("PASS settings gateway port, Pi Web loopback port and AI accounts switch")
+          EOF
+
       - name: kubeconform (schema validation)
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
