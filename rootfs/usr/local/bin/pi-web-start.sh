@@ -9,6 +9,15 @@ set -euo pipefail
 # ordinary output instead of being split across two channels.
 exec 2>&1
 
+# Next 16.4 preview-mode secrets (the x-prerender-revalidate bypass): the image
+# holds read-only copies; each start copies them into this container's private
+# /tmp/pi-web-preview (directory 0700, files 0600), where Pi Web replaces them
+# with fresh ones. If that cannot be prepared, Pi Web does not start.
+node /usr/local/lib/pi-web/prepare-preview.mjs \
+  /usr/local/lib/node_modules/@agegr/pi-web/.next/prerender-manifest.image.json \
+  /tmp/pi-web-preview \
+  /usr/local/lib/node_modules/@agegr/pi-web/.next/server/preview-props.image.json
+
 # shellcheck source=/dev/null
 source /usr/local/bin/pi-agent-env.sh
 
@@ -115,4 +124,9 @@ log "  data dir : ${PI_CODING_AGENT_DIR}"
 log "  home     : ${HOME}"
 log "  image    : ${PI_AGENT_IMAGE_VERSION:-dev} (pi-web ${PI_WEB_VERSION:-?}, ttyd ${TTYD_VERSION:-?})"
 
-exec pi-web
+# Same chain as the HA add-on and the Podman image. The settings gateway takes
+# PORT and serves Settings → Agent Connect, Omnigent and AI 帳號 from their own
+# sockets in the agent directory; everything else, WebSockets included, goes to
+# Pi Web on 127.0.0.1 (PI_WEB_UPSTREAM_PORT, default 30143). It starts the
+# Agent Connect launcher, which starts the Omnigent launcher, which starts Pi Web.
+exec node /usr/local/lib/pi-connect/launch.mjs

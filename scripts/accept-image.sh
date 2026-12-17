@@ -75,6 +75,14 @@ for index in "${!platforms[@]}"; do
   python3 scripts/image-maintenance-gate.py --image "$platform_image" \
     --revision "$revision" --platform "$platform" --owner "$owner"
 done
+# The real entrypoint and settings gateway (amd64, like the browser checks below):
+# the k3s default, then a synthetic password with AI 帳號 on, then a restart with
+# every package disabled. Offline; synthetic data only.
+id=$(docker create --platform linux/amd64 --label "pi.root.qa=$owner" --network none \
+  --memory 3g --cpus 2 --entrypoint /usr/bin/tini "$amd64_image" -- node /opt/woow/tests/image-gateway-smoke.mjs)
+containers+=("$id")
+timeout 480 docker start --attach "$id"
+[[ $(docker inspect -f '{{.State.ExitCode}}' "$id") == 0 ]]
 # The runner can reach an internal bridge by container IP. Do not assume
 # host-port publishing is available; keep external egress disabled.
 network=$(docker network create --internal --label "pi.root.qa=$owner" "$owner")
@@ -147,11 +155,12 @@ assert first['passed'] and again['passed']
 assert len(first['views']) == len(again['views']) == 2
 assert all(view['homeUnchanged'] and view['paseoShortcutAbsent'] and view['settingsBindingVisible']
            and view['setupConversationCount'] == 0 and view['modelRequests'] == 0
-           and view['firstScreenOmnigentStep'] and view['paseoStatusWithoutProject'] == 200
+           and view['settingsTabs'] == ['MCP','Omnigent','Agent Connect','AI 帳號']
+           and view['aiAccountsDisabledPage'] and view['paseoStatus'] == 200
            for phase in (first, again) for view in phase['views'])
-checks=[name+':'+p for p in c['platforms'] for name in ['startup','shared-sync-extension-boundary','shared-mcp-cold-warm','managed-sdk-maintenance']]+['first-home-desktop','first-home-mobile','restart-persistence']
+checks=[name+':'+p for p in c['platforms'] for name in ['startup','shared-sync-extension-boundary','shared-mcp-cold-warm','managed-sdk-maintenance']]+['settings-gateway:linux/amd64','first-home-desktop','first-home-mobile','restart-persistence']
 encoded=json.dumps({'candidate':c,'passed':True,'checks':checks,'browser':[first,again],'maintenance':maintenance},indent=2)+'\n'
 assert len(encoded.encode()) < 100000  # Existing immutable publication receipt limit.
 Path('image-acceptance.json').write_text(encoded)
-print('PASS exact-image startup, desktop/mobile first home and persistent-volume restart')
+print('PASS exact-image startup, settings gateway, desktop/mobile Settings pages and persistent-volume restart')
 PY

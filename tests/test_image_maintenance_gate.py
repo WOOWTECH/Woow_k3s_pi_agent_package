@@ -33,6 +33,8 @@ checker = load('owned_maintenance_checker', 'tests/image-managed-maintenance-che
 OWNER = 'pi-root-qa-' + '1' * 32
 REVISION = '2' * 40
 IMAGE = 'ghcr.io/woowtech/woow-k3s-pi-agent@sha256:' + '3' * 64
+# Settings tab order of the HA add-on and the Podman image (tests/image-browser.py).
+SETTINGS_TABS = ('MCP', 'Omnigent', 'Agent Connect', 'AI 帳號')
 CONFIG = 'sha256:' + '4' * 64
 
 
@@ -235,7 +237,7 @@ class SourceAndReceiptTests(unittest.TestCase):
 
     def test_root_plugin_files_and_every_packaged_pin_are_exact(self):
         pins, _, _ = gate.validated_payload()
-        expected = {'Dockerfile': '52b6bb9c5a429cdd6829c8f4e9ac53a4c0dbc60cae8c41687b22dd323c0271b5',
+        expected = {'Dockerfile': '2fd18b9399e1ca387b4734caa0401a0ce9f0dd15790747cd6d24068e2b518884',
                     'candidate-packages/manifest.json': 'b2a73ddf1e63c513226950a038bb9bbcc0724857dce75b396d3c09efb100f928'}
         for name, digest in expected.items(): self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest)
         with tarfile.open(ROOT / ARCHIVE) as archive:
@@ -248,7 +250,7 @@ class SourceAndReceiptTests(unittest.TestCase):
     def test_immutable_publication_and_existing_gates_remain(self):
         self.assertEqual(hashlib.sha256((ROOT / 'scripts/image-publication.py').read_bytes()).hexdigest(), gate.PUBLICATION_SHA)
         script = (ROOT / 'scripts/accept-image.sh').read_text()
-        for gate_name in ['image-startup.mjs', 'image-shared-sync-boundary.mjs', 'image-shared-mcp-adapter.mjs', 'image-browser-first.json', 'image-browser-restart.json']:
+        for gate_name in ['image-startup.mjs', 'image-shared-sync-boundary.mjs', 'image-shared-mcp-adapter.mjs', 'image-gateway-smoke.mjs', 'image-browser-first.json', 'image-browser-restart.json']:
             self.assertIn(gate_name, script)
         self.assertLess(script.index('python3 scripts/image-maintenance-gate.py'), script.index("Path('image-acceptance.json').write_text"))
         workflow = (ROOT / '.github/workflows/build.yml').read_text()
@@ -262,7 +264,7 @@ class SourceAndReceiptTests(unittest.TestCase):
             (root / 'scripts/image-maintenance-gate.py').write_bytes((ROOT / 'scripts/image-maintenance-gate.py').read_bytes())
             (root / 'candidate.json').write_text(json.dumps({'platforms': ['linux/amd64'], 'revision': REVISION}))
             view = dict(homeUnchanged=True, paseoShortcutAbsent=True, settingsBindingVisible=True, setupConversationCount=0,
-                modelRequests=0, firstScreenOmnigentStep=True, paseoStatusWithoutProject=200)
+                modelRequests=0, settingsTabs=list(SETTINGS_TABS), aiAccountsDisabledPage=True, paseoStatus=200)
             for phase in ['first', 'restart']:
                 (root / ('image-browser-' + phase + '.json')).write_text(json.dumps({'passed': True, 'views': [view, view]}))
             result = {'schema': 'standalone-k3s-maintenance-acceptance/v1', 'passed': True, 'platform': 'linux/amd64',
@@ -280,6 +282,19 @@ class SourceAndReceiptTests(unittest.TestCase):
                        lambda r, p: r.update(oversizedFixture='x' * 100000)]:
             code, exists = self.receipt_fixture(change)
             self.assertNotEqual(code, 0)
+            self.assertFalse(exists)
+
+    def test_settings_pages_seen_in_every_view_are_required(self):
+        def views(**change):
+            def mutate(result, root):
+                path = root / 'image-browser-restart.json'
+                receipt = json.loads(path.read_text()); receipt['views'][1].update(change)
+                path.write_text(json.dumps(receipt))
+            return mutate
+        for change in [dict(settingsTabs=['MCP', 'Agent Connect', 'Omnigent', 'AI 帳號']), dict(settingsTabs=['MCP', 'Omnigent', 'Agent Connect']),
+                       dict(aiAccountsDisabledPage=False), dict(paseoStatus=503)]:
+            code, exists = self.receipt_fixture(views(**change))
+            self.assertNotEqual(code, 0, change)
             self.assertFalse(exists)
 
     def test_existing_browser_failure_still_blocks_final_receipt(self):

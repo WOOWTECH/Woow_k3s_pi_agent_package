@@ -104,10 +104,23 @@ timezone: Asia/Taipei
 logLevel: info
 
 piWeb:
-  # Port pi-web binds. It is reached only through the nginx sidecar, because
-  # pi-web's isApiRequestAllowed() guard rejects any Host header that is not a
-  # loopback name, and nginx is what rewrites it.
+  # Port the pi-web container listens on: the settings gateway the image starts
+  # in front of Pi Web (the same one as the HA add-on and the Podman image). It is
+  # reached only through the nginx sidecar, because the gateway and Pi Web's own
+  # guard reject any Host header that is not a loopback name or a raw IP, and
+  # nginx is what rewrites it. The kubelet probes reach it at the Pod IP.
   port: 30141
+  # Pi Web's own port, bound to the Pod's loopback behind the gateway. Must
+  # differ from port, nginx.port and ttyd.port (the chart refuses to render).
+  upstreamPort: 30143
+  # Settings → AI 帳號: saves several Claude Code / Codex sign-ins of this
+  # workstation and switches between them (sign-in happens on the official
+  # sites; the page keeps copies of the resulting login files on the volume).
+  # Off here: this image runs as root, where the official Claude CLI may refuse
+  # to sign in, and the nginx sidecar has no login of its own. Off, the tab
+  # shows a fixed "not enabled" page that reads and writes nothing.
+  aiAccounts:
+    enabled: false
   resources:
     requests:
       cpu: 250m

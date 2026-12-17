@@ -1,4 +1,10 @@
-"""Fresh browser contexts verify Settings-only pairing and the no-conversation first run without model calls."""
+"""Fresh browser contexts verify the settings gateway without a setup conversation or model calls.
+
+Pi Web 0.12 with the same Settings tabs as the HA add-on and the Podman image: Omnigent, Agent Connect
+and AI 帳號 are iframes served by their own sockets through the gateway on :30141 (HA selectors:
+tests/omnigent-native-browser.mjs in Woow_ha_pi_agent_add_on). AI 帳號 is off by default in k3s, so its
+tab shows the "not enabled" page. Nothing is clicked that pairs, signs in or sends a prompt.
+"""
 import ipaddress
 import json
 from pathlib import Path
@@ -17,14 +23,42 @@ assert not parsed_base.path and not parsed_base.query and not parsed_base.fragme
 address = ipaddress.IPv4Address(parsed_base.hostname)
 assert address == ipaddress.ip_address('127.0.0.1') or any(
     address in ipaddress.ip_network(n) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16'))
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+TABS = ['MCP', 'Omnigent', 'Agent Connect', 'AI 帳號']
 
 
-def get(path):
-    # Cold status includes parallel engine version probes (each bounded to 5s).
-    # Keep the request bounded without racing that legitimate probe deadline.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(base + path, timeout=30 if path == '/api/omnigent' else 5) as response:
-        return json.load(response)
+def fetch(path, headers=None, timeout=5):
+    """(status, body bytes) for a GET through the gateway; HTTP errors are answers, not exceptions."""
+    try:
+        with opener.open(urllib.request.Request(base + path, headers=headers or {}), timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read()
+
+
+def get(path, headers=None, timeout=5):
+    status, body = fetch(path, headers, timeout)
+    assert status == 200, f'{path} returned {status}'
+    return json.loads(body)
+
+
+def page_token(path, name):
+    # Each settings page carries its own in-memory token; never print it.
+    status, body = fetch(path)
+    assert status == 200, f'{path} returned {status}'
+    match = re.search(rb'<meta name="' + name.encode() + rb'" content="([0-9a-f]{64})">', body)
+    assert match, f'{path} has no {name}'
+    return match.group(1).decode()
+
+
+def settings_status(page, name):
+    """GET /api/<name> with the page token; without it the bridge must refuse (403)."""
+    header = f'x-{name}-token'
+    token = page_token(page, f'{name}-token')
+    # Cold Omnigent status includes parallel engine version probes (each bounded to 5s).
+    timeout = 30 if name == 'omnigent' else 60
+    assert fetch(f'/api/{name}', timeout=timeout)[0] == 403, f'/api/{name} answered without the page token'
+    return get(f'/api/{name}', {header: token}, timeout)
 
 
 deadline = time.monotonic() + 150
@@ -36,6 +70,19 @@ while True:
         if time.monotonic() >= deadline:
             raise RuntimeError('image did not become ready within 150 seconds') from None
         time.sleep(0.5)
+
+# The old Pi Web 0.10 setup routes are gone: the gateway sends /api/omnigent/* (not /api/omnigent) to
+# Pi Web, which has no such route, and the settings sockets serve only their own pages.
+for retired in ('/api/omnigent/onboarding', '/omnigent/onboarding', '/omnigent/launcher.js', '/paseo/launcher.js', '/paseo-web'):
+    assert fetch(retired)[0] == 404, f'{retired} is still served'
+omnigent = settings_status('/omnigent', 'omnigent')
+assert omnigent['installed'] and omnigent['active'] and omnigent['version'] == version
+assert omnigent['loginConfirmed'] is False and omnigent['server'] is None
+assert 'onboardingUrl' not in omnigent
+agent_connect = settings_status('/paseo/setup', 'paseo')
+assert agent_connect['installed'] and agent_connect['enabled'] and agent_connect['version']
+status, body = fetch('/api/ai-accounts')
+assert status == 404 and json.loads(body) == {'error': {'code': 'AI_ACCOUNTS_DISABLED'}}, 'AI 帳號 must be off by default'
 
 views = []
 with sync_playwright() as pw:
@@ -55,68 +102,79 @@ with sync_playwright() as pw:
             page.on('request', observe)
             try:
                 page.goto(base + '/', wait_until='domcontentloaded', timeout=30000)
-                page.wait_for_timeout(1500)
-                sessions = get('/api/sessions').get('sessions', [])
-                assert not any(row.get('name') == 'Omnigent 連線設定' for row in sessions), 'startup created a setup conversation'
-                assert 'session' not in parse_qs(urlparse(page.url).query), 'home must not open a setup conversation'
-                assert page.get_by_role('button', name=re.compile('Agent Connect|Paseo', re.I)).count() == 0, 'home must not show a Paseo shortcut'
-                assert page.get_by_role('link', name=re.compile('Agent Connect|Paseo', re.I)).count() == 0, 'home must not show a Paseo link'
-                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-                try:
-                    opener.open(base + '/api/omnigent/onboarding', timeout=5)
-                except urllib.error.HTTPError as error:
-                    assert error.code == 404, f'legacy onboarding API returned {error.code}'
-                else:
-                    raise AssertionError('legacy onboarding API is still available')
-                view = get('/api/omnigent')
-                assert view['active'] and view['version'] == version and view['loginConfirmed'] is False and view['server'] is None
-                assert 'onboardingUrl' not in view
-                assert not model_requests
-                # A brand-new volume has no conversation and no picked project. The first screen must point at
-                # Settings > Omnigent, and Settings > Paseo must load from the server's own fallback directory
-                # (the cwd-bearing navigation below registers home as a project and would hide a 404 here).
-                page.goto(base + '/', wait_until='domcontentloaded', timeout=30000)
-                page.get_by_text('Get Started', exact=True).wait_for(state='visible', timeout=20000)
-                steps = ' '.join(page.get_by_text('Get Started', exact=True).locator('xpath=..').inner_text().split())
-                assert re.search(r'3\.\s*Open Settings at the bottom, then choose Omnigent', steps), f'first screen has no Omnigent step: {steps!r}'
+                # Upstream hydrates as desktop, then closes the phone drawer. Waiting on its resolved state
+                # avoids clicking Settings just before it slides away.
+                page.locator('.sidebar-container:not(.sidebar-mobile-pending)').wait_for(state='attached', timeout=30000)
+                page.wait_for_timeout(1100)
                 assert not get('/api/sessions').get('sessions'), 'a fresh volume must have no conversation'
-                dialog = page.locator('.settings-dialog-surface')
-                def is_paseo_status(response):
-                    return urlparse(response.url).path == '/api/plugin-paseo' and response.request.method == 'GET'
-                # The panel asks for its status the moment it mounts, and the first answer can be slow while the
-                # Paseo service is still starting: wait for that request instead of sleeping a fixed time.
-                page.goto(base + '/omnigent', wait_until='domcontentloaded', timeout=30000)
-                dialog.wait_for(state='visible', timeout=20000)
-                picker = dialog.locator('select.settings-mobile-section-picker')
-                with page.expect_response(is_paseo_status, timeout=60000) as first_read:
-                    if picker.count() and picker.is_visible():
-                        picker.select_option('paseo')
-                    else:
-                        dialog.get_by_role('button', name='Agent Connect', exact=True).click()
-                read = first_read.value
-                assert not parse_qs(urlparse(read.url).query).get('cwd') and read.status == 200, \
-                    f'Settings > Paseo with no project must read status 200 without a directory: {read.status} {read.url}'
-                panel = page.get_by_role('region', name='Agent Connect 連線設定')
-                panel.wait_for(state='visible', timeout=20000)
-                assert '請先在插件設定安裝 Agent Connect' not in panel.inner_text(), 'Paseo panel shows the not-found message'
-                assert not get('/api/sessions').get('sessions'), 'opening Settings must not create a conversation'
+                assert 'session' not in parse_qs(urlparse(page.url).query), 'home must not open a setup conversation'
+                for name in ('Omnigent', 'Agent Connect', 'Paseo'):
+                    assert page.get_by_role('link', name=name, exact=True).count() == 0, f'home must not show a {name} link'
+                assert page.get_by_role('button', name=re.compile('Agent Connect|Paseo', re.I)).count() == 0, \
+                    'home must not show an Agent Connect shortcut'
                 assert not model_requests
-                page.goto(base + '/?cwd=%2Fdata%2Fpi-agent%2Fhome&settings=plugins', wait_until='domcontentloaded')
+
                 if mobile:
-                    section_picker = page.locator('select.settings-mobile-section-picker')
-                    section_picker.wait_for(state='visible', timeout=15000)
-                    section_picker.select_option('paseo')
-                else:
-                    paseo_tab = page.locator('nav.settings-section-tabs').get_by_role('button', name='Agent Connect', exact=True)
-                    paseo_tab.wait_for(state='visible', timeout=15000)
-                    paseo_tab.click()
-                page.get_by_role('region', name='Agent Connect 連線設定').wait_for(state='visible', timeout=20000)
+                    # The phone drawer closes in an effect after hydration; wait for it (as the HA
+                    # browser test does) instead of checking once and maybe clicking a sliding sidebar.
+                    page.locator('.sidebar-container.sidebar-closed').wait_for(state='attached', timeout=20000)
+                    page.get_by_role('button', name='Show sidebar', exact=True).click()
+                page.get_by_role('button', name='Settings', exact=True).click()
+                dialog = page.locator('.settings-dialog-surface')
+                dialog.wait_for(state='visible', timeout=20000)
+                labels = dialog.locator('.settings-section-tab').all_text_contents()
+                assert 'MCP' in labels and labels[labels.index('MCP'):labels.index('MCP') + 4] == TABS, \
+                    f'Settings tabs must follow MCP in the HA/Podman order: {labels!r}'
+                options = dialog.locator('.settings-mobile-section-picker option').evaluate_all(
+                    'nodes => nodes.map(node => node.value)')
+                assert options[options.index('mcp'):options.index('mcp') + 4] == ['mcp', 'omnigent', 'paseo', 'aiaccounts'], \
+                    f'the phone section picker must have the same order: {options!r}'
+                picker = dialog.locator('.settings-mobile-section-picker')
+                def select(section, label):
+                    if picker.is_visible():
+                        picker.select_option(section)
+                    else:
+                        dialog.get_by_role('button', name=label, exact=True).click()
+
+                def is_paseo_status(response):
+                    return urlparse(response.url).path == '/api/paseo' and response.request.method == 'GET'
+                # The page asks for its status the moment it loads, and the first answer can be slow while the
+                # Agent Connect service is still starting: wait for that request instead of sleeping.
+                with page.expect_response(is_paseo_status, timeout=60000) as first_read:
+                    select('paseo', 'Agent Connect')
+                paseo_status = first_read.value.status
+                assert paseo_status == 200, f'Settings > Agent Connect status returned {paseo_status}'
+                assert page.locator('iframe[title="Agent Connect"]').get_attribute('src') == '/paseo/setup?embedded=1'
+                paseo = page.frame_locator('iframe[title="Agent Connect"]')
+                notice = paseo.locator('#notice').filter(has_not_text='讀取中')
+                notice.wait_for(timeout=30000)
+                # The wording depends on the service phase; only "not installed" would be wrong here.
+                assert '未安裝' not in notice.inner_text(), 'Agent Connect page cannot find the image plugin'
+                assert paseo.locator('#onboarding').count() == 0, 'Settings must not link to a setup conversation'
+
+                select('aiaccounts', 'AI 帳號')
+                assert page.locator('iframe[title="AI 帳號"]').get_attribute('src') == '/ai-accounts?embedded=1'
+                accounts = page.frame_locator('iframe[title="AI 帳號"]')
+                accounts.locator('h1').filter(has_text='AI 帳號').wait_for(timeout=20000)
+                assert '這個環境沒有開啟' in accounts.locator('body').inner_text(), 'AI 帳號 shows the not-enabled page'
+                assert accounts.locator('script').count() == 0 and accounts.locator('button').count() == 0
+
+                select('omnigent', 'Omnigent')
+                assert page.locator('iframe[title="Omnigent"]').get_attribute('src') == '/omnigent?embedded=1'
+                frame = page.frame_locator('iframe[title="Omnigent"]')
+                frame.locator('#notice').filter(has_not_text='正在讀取狀態').wait_for(timeout=40000)
+                frame.locator('#setup button:enabled').wait_for(timeout=20000)
+                assert frame.locator('[name=server]').input_value() == '', 'no Omnigent server is distributed'
+                assert frame.locator('[name=password]').get_attribute('type') == 'password'
+                assert frame.locator('#onboarding').count() == 0
+
+                assert not get('/api/sessions').get('sessions'), 'opening Settings must not create a conversation'
                 assert 'session' not in parse_qs(urlparse(page.url).query)
                 assert not model_requests
                 views.append({'viewport':'mobile' if mobile else 'desktop','homeUnchanged':True,
                               'paseoShortcutAbsent':True,'settingsBindingVisible':True,
                               'setupConversationCount':0,'modelRequests':0,'pairingClicks':0,
-                              'firstScreenOmnigentStep':True,'paseoStatusWithoutProject':200})
+                              'settingsTabs':TABS,'aiAccountsDisabledPage':True,'paseoStatus':paseo_status})
                 print(json.dumps({'viewport':views[-1]['viewport'],'passed':True}), flush=True)
             finally:
                 context.close()

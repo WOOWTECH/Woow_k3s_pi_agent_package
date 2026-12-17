@@ -53,6 +53,21 @@ spec:
             echo "      denied by the policy and can never reach the Service."
             exit 1
           fi
+          echo "==> settings pages through nginx"
+          # Served by the image's settings gateway from their own sockets, not by
+          # Pi Web: a page missing here means the gateway chain did not start.
+          base="http://{{ include "pi-agent.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.nginx.port }}"
+          for check in "/omnigent|name=\"omnigent-token\"" "/paseo/setup|name=\"paseo-token\"" \
+            {{- if eq (include "pi-agent.aiAccountsEnabled" .) "true" }}
+            "/ai-accounts|name=\"ai-accounts-token\""; do
+            {{- else }}
+            "/ai-accounts|PI_AI_ACCOUNTS_ENABLED=true"; do
+            {{- end }}
+            route="${check%%|*}"; marker="${check#*|}"
+            body=$(curl -fsS -m 10 "$base$route") || { echo "FAIL: GET $route did not answer 200"; exit 1; }
+            printf '%s' "$body" | grep -qF "$marker" || { echo "FAIL: GET $route is not the expected settings page"; exit 1; }
+            echo "GET $route -> 200"
+          done
           {{- if .Values.ttyd.enabled }}
           echo "==> ttyd demands auth"
           code=$(curl -s -o /dev/null -w '%{http_code}' \

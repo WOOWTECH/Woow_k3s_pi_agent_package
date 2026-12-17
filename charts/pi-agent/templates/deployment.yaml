@@ -53,6 +53,12 @@ spec:
               value: "0.0.0.0"
             - name: PI_WEB_PORT
               value: {{ .Values.piWeb.port | quote }}
+            # Pi Web itself, on the Pod's loopback behind the settings gateway.
+            - name: PI_WEB_UPSTREAM_PORT
+              value: {{ include "pi-agent.upstreamPort" . | quote }}
+            # Only the exact string "true" turns on Settings → AI 帳號.
+            - name: PI_AI_ACCOUNTS_ENABLED
+              value: {{ include "pi-agent.aiAccountsEnabled" . | quote }}
             - name: LOG_LEVEL
               value: {{ .Values.logLevel | quote }}
             - name: TZ

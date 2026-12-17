@@ -45,8 +45,9 @@ assert.match(RUNTIME_REVISION, new RegExp(`^${escaped(paseoVersion)}-r[0-9]+-${l
 assert.equal(path.basename(runtime), RUNTIME_REVISION);
 assert.equal(readJson(runtime, '.pi-paseo-runtime.json').revision, RUNTIME_REVISION);
 assert.equal(readJson(runtime, '.pi-paseo-runtime.json').lockSha256, lockSha);
-// Agent Connect and the Omnigent plugin's combined Pi Web adapter are one pair: the adapter pins exactly
-// one Agent Connect version and its adapter patch, so the two archives move together.
+// The two plugin archives still name each other in the Omnigent plugin's combined Pi Web 0.10 adapter: it pins
+// exactly one Agent Connect version and its adapter patch, so the two archives move together. The image itself
+// no longer applies that adapter (Pi Web 0.12.0 is built from source; see below).
 const pairing = readJson(omnigent, 'integrations/pi-web/combined.adapter-meta.json').paseo;
 const agentConnect = readJson(bundle, 'package.json');
 assert.deepEqual([pairing.packageName, pairing.packageVersion], [agentConnect.name, agentConnect.version], 'Agent Connect must be the exact version the combined adapter pins');
@@ -98,10 +99,19 @@ try {
   assert.deepEqual(settings.packages, [bundle]);
   for (const name of ['pi-paseo/web-client', 'pi-paseo/daemon', 'pi-paseo/pairing.private.json', 'pi-paseo/preferences.json', 'pi-paseo/state.json',
     'auth.json', '.claude', '.codex']) assert.equal(fs.existsSync(path.join(temp, name)), false, `a fresh volume gets no ${name}: the image distributes no client, identity, pairing or login`);
+  // Pi Web 0.12.0 carries no plugin route: as on HA and Podman, the settings gateway (pi-connect) serves the
+  // Agent Connect, Omnigent and AI 帳號 pages from their own sockets in the agent directory.
   const routes = '/usr/local/lib/node_modules/@agegr/pi-web/.next/server/app/';
-  for (const route of ['api/plugin-paseo/route.js', 'paseo/setup/page.js']) assert.ok(fs.existsSync(routes + route), route);
-  assert.equal(fs.existsSync(routes + 'paseo-web'), false, 'the retired /paseo-web route is not built');
-  console.log('[build] pinned Paseo runtime, native routes and repeat registration OK');
+  assert.ok(fs.existsSync(routes + 'api/home/route.js'), 'the probe route is built');
+  for (const route of ['api/plugin-paseo', 'paseo', 'api/omnigent', 'omnigent', 'paseo-web']) assert.equal(fs.existsSync(routes + route), false, `no ${route} route is built into Pi Web`);
+  for (const file of ['/usr/local/lib/pi-connect/launch.mjs', '/usr/local/lib/pi-paseo-ha/launch.mjs', '/usr/local/share/pi-paseo-ha/index.html'])
+    assert.ok(fs.statSync(file).isFile(), file);
+  // The Agent Connect page's bridge finds what the k3s seed registered, through the SDK Pi Web loads.
+  const { findPlugin } = await import('/usr/local/lib/pi-paseo-ha/lifecycle.mjs');
+  const found = await findPlugin({ env });
+  assert.equal(found?.root, bundle, 'Settings → Agent Connect finds the seeded image plugin');
+  assert.equal(found.enabled, true);
+  console.log('[build] pinned Paseo runtime, settings gateway pages and repeat registration OK');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 // An official git pin moves to the bundle before Pi Web starts, once, with a
 // backup and a receipt. The checks below run after the migration boot and a

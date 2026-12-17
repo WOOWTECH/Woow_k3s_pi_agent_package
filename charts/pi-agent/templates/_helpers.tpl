@@ -51,3 +51,42 @@ cannot reach another release's Service. Must stay in step with the labels above.
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{ include "pi-agent.testLabels" . }}
 {{- end -}}
+
+{{/*
+Pi Web's loopback port behind the settings gateway (piWeb.upstreamPort). It
+shares the Pod's network namespace with the gateway (piWeb.port), the nginx
+sidecar (nginx.port) and ttyd (ttyd.port), so a collision would stop Pi Web
+from starting on every boot: refuse to render instead.
+*/}}
+{{- define "pi-agent.upstreamPort" -}}
+{{- $port := dig "upstreamPort" 30143 .Values.piWeb -}}
+{{- if not (or (kindIs "int" $port) (kindIs "int64" $port) (kindIs "float64" $port)) -}}
+{{- fail "piWeb.upstreamPort must be a port number" -}}
+{{- end -}}
+{{- if and (kindIs "float64" $port) (ne $port (float64 (int $port))) -}}
+{{- fail "piWeb.upstreamPort must be a port number" -}}
+{{- end -}}
+{{- $port = int $port -}}
+{{- if or (lt $port 1) (gt $port 65535) -}}
+{{- fail "piWeb.upstreamPort must be between 1 and 65535" -}}
+{{- end -}}
+{{- range $name, $other := dict "piWeb.port" .Values.piWeb.port "nginx.port" .Values.nginx.port "ttyd.port" .Values.ttyd.port -}}
+{{- if eq $port (int $other) -}}
+{{- fail (printf "piWeb.upstreamPort (%d) must differ from %s" $port $name) -}}
+{{- end -}}
+{{- end -}}
+{{- $port -}}
+{{- end -}}
+
+{{/*
+"true" or "false" for PI_AI_ACCOUNTS_ENABLED. Only a YAML boolean is accepted:
+the image turns the page on for the exact string "true" and a quoted "false"
+would otherwise read as set.
+*/}}
+{{- define "pi-agent.aiAccountsEnabled" -}}
+{{- $enabled := dig "aiAccounts" "enabled" false .Values.piWeb -}}
+{{- if not (kindIs "bool" $enabled) -}}
+{{- fail "piWeb.aiAccounts.enabled must be true or false" -}}
+{{- end -}}
+{{- ternary "true" "false" $enabled -}}
+{{- end -}}

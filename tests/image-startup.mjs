@@ -8,7 +8,21 @@ import { spawnSync } from 'node:child_process';
 const bundle = '/opt/woow/pi-omnigent-plugin', nativeWeb = '/usr/local/bin/pi-web';
 const piWebRoot = '/usr/local/lib/node_modules/@agegr/pi-web';
 assert.equal(JSON.parse(fs.readFileSync(path.join(piWebRoot, 'node_modules/next/package.json'), 'utf8')).version, '16.4.6',
-  'the final image must match the Next version locked by the RC6 Pi Web combined adapter');
+  'the final image must run the Next version pinned in patches/pi-web-source/build-pins.json');
+// Pi Web 0.12.0 behind the settings gateway, as in the HA add-on and the Podman image.
+assert.equal(JSON.parse(fs.readFileSync(path.join(piWebRoot, 'package.json'), 'utf8')).version, '0.12.0');
+for (const file of ['.next/prerender-manifest.json', '.next/server/preview-props.json']) {
+  // Each start copies the image's preview secrets to /tmp/pi-web-preview, where Pi Web rotates them.
+  assert.equal(fs.readlinkSync(path.join(piWebRoot, file)), `/tmp/pi-web-preview/${path.basename(file)}`);
+  assert.ok(fs.statSync(path.join(piWebRoot, file.replace(/\.json$/, '.image.json'))).isFile(), `${file}: image copy`);
+}
+for (const file of ['/usr/local/lib/pi-connect/launch.mjs', '/usr/local/lib/pi-connect/gateway.mjs', '/usr/local/lib/pi-omnigent-ha/launch.mjs',
+  '/usr/local/lib/pi-ai-accounts-ha/server.mjs', '/usr/local/lib/pi-ai-accounts-ha/disabled.mjs', '/usr/local/lib/pi-web/prepare-preview.mjs']) {
+  assert.ok(fs.statSync(file).isFile(), file);
+}
+// pi-omnigent is the image's wrapper, not a link to the plugin CLI: the Pi Web 0.10 setup commands are refused.
+assert.equal(fs.lstatSync('/usr/local/bin/pi-omnigent').isSymbolicLink(), false);
+assert.equal(spawnSync('/usr/local/bin/pi-omnigent', ['install-ui'], { encoding: 'utf8', timeout: 30000 }).status, 2);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'omnigent-image-'));
 try {
   const env = { ...process.env, HOME: temporary, PI_AGENT_DATA_DIR: temporary, PI_CODING_AGENT_DIR: temporary };
@@ -28,6 +42,11 @@ try {
   }
   const root = spawnSync(process.execPath, ['/usr/local/bin/pi-omnigent-seed.mjs', '--resolve-root'], { env, encoding: 'utf8', timeout: 30000 });
   assert.equal(root.status, 0); assert.equal(root.stdout, bundle);
+  // The Omnigent page's bridge finds what the k3s seed registered, through the SDK Pi Web loads.
+  const { loadPlugin } = await import('/usr/local/lib/pi-omnigent-ha/lifecycle.mjs');
+  const plugin = await loadPlugin({ env });
+  assert.equal(plugin?.root, bundle, 'Settings → Omnigent finds the seeded image plugin');
+  assert.equal(plugin.version, JSON.parse(fs.readFileSync(path.join(bundle, 'package.json'), 'utf8')).version);
   console.log('[build] real SDK settings-only registration and repeat boot OK');
 } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 

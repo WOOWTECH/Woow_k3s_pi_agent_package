@@ -167,6 +167,8 @@ sequenceDiagram
 
 Two details in that diagram are load-bearing. `Origin: ""` is set only by nginx — the tunnel's `httpHostHeader` covers the `Host` half of the guard but not the `Origin` half. And `proxy_buffering off` is what lets a long chat response stream; with buffering on, generations truncate at the proxy and the UI simply stops mid-sentence.
 
+Since the Pi Web 0.12.0 image, `:30141` is the image's settings gateway (the same one as the HA add-on and the Podman image). It applies the same loopback/raw-IP `Host` rule, serves Settings → Agent Connect, Omnigent and AI 帳號 itself, and forwards everything else, WebSockets included, to Pi Web on `127.0.0.1:30143`.
+
 ### Storage and lifecycle
 
 ```mermaid
@@ -636,6 +638,18 @@ Bundled software keeps its own licence: `@agegr/pi-web`, `@earendil-works/pi-cod
 <p align="center">
   <sub>Built by <a href="https://github.com/WOOWTECH">WOOWTECH</a> &bull; Powered by k3s</sub>
 </p>
+
+## Pi Web 0.12.0 — the same Pi Web, settings gateway and settings pages as the HA add-on and the Podman image
+
+The image now runs exactly what the Home Assistant add-on and the Podman image run (Podman 0.12.0-r11):
+
+- **Pi Web 0.12.0, built from source** (`agegr/pi-web` v0.12.0, commit `894e1a28dbeeb7b457c7712e495d975fe9927b89`) with the same reviewed patch (Next 16.4.6) at the same build root (`/opt/piweb-source/package`), so all three share one compiled tree and its pins. The Omnigent plugin's combined adapter for Pi Web 0.10.0 is no longer applied. The Pi SDK goes from the adapter's 1.4.0 back to 0.12.0's 1.1.0; both write the same session and `auth.json` formats, so existing volumes stay readable.
+- **A settings gateway in front of Pi Web.** `pi-web-start.sh` now ends with `exec node /usr/local/lib/pi-connect/launch.mjs`. The gateway takes `PORT` (30141) and serves Settings → Agent Connect, Omnigent and **AI 帳號** from their own sockets in the agent directory; everything else, WebSockets included, goes to Pi Web on `127.0.0.1:30143` (`PI_WEB_UPSTREAM_PORT`; 30142 is the nginx sidecar's). Seeds and the official-pin migration run first, unchanged.
+- **AI 帳號** (save several Claude Code / Codex sign-ins and switch between them) is on only with `PI_AI_ACCOUNTS_ENABLED=true`. The root chart leaves it off (`piWeb.aiAccounts.enabled: false`): this image runs as root and nginx has no login of its own. Off, the tab shows a fixed "not enabled" page that reads and writes nothing. PaaS tenants do not change with this release: the PaaS image (`paas/image`) still builds on root image 0.3.24, and when it moves to this base its chart must set `PI_AI_ACCOUNTS_ENABLED=true`, or their AI 帳號 tab becomes the "not enabled" page. A Claude Code or Codex login file whose tokens are blank counts as no login (the same fix as HA 0.15.39 and Podman 0.12.0-r12).
+- **Start order as on HA and Podman:** Agent Connect is restored before Pi Web starts, so a slow Agent Connect start now delays the pod's first answer on `/api/home` (the chart's startup probe allows about 310 s). Before, Pi Web started independently.
+- **Fixes the HA and Podman images already had:** preview-mode IDs rotate on every start in a private `/tmp/pi-web-preview` (until now every tenant shared the ID built into the image), the per-folder extension cache that left a provider switch stuck, the CJK path fix and the ChatGPT device ID.
+- **`pi-omnigent`** is the Podman allow-list wrapper: `install-ui`, `activate`, `install-host` and `launch-web` (the plugin's own Pi Web 0.10 setup) are refused.
+- **Chart:** new `piWeb.upstreamPort` (default 30143; the chart refuses to render if it equals `piWeb.port`, `nginx.port` or `ttyd.port`) and `piWeb.aiAccounts.enabled` (default false). `helm test` also checks the three settings pages through nginx.
 
 ## Agent Connect 0.1.28 — official Paseo 0.18.1, paired with Omnigent 0.3.43
 
