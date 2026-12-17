@@ -1,0 +1,14 @@
+{
+  "package": "@agegr/pi-web",
+  "version": "0.12.0",
+  "repository": "https://github.com/agegr/pi-web.git",
+  "sourceRef": "v0.12.0",
+  "sourceCommit": "894e1a28dbeeb7b457c7712e495d975fe9927b89",
+  "nextVersion": "16.4.6",
+  "eslintConfigNextVersion": "16.4.6",
+  "patch": "patches/pi-web-source/pi-web-0.12.0-next-16.4.6.patch",
+  "patchSha256": "64f72eec184ac6ed5e136c312a1df4d32df149876921a5a75f0770bcbdecb7ab",
+  "patchedPackageJsonSha256": "c4a8aca71a70f9598947e3ebb9fc7bc6797ba82f6adbf12e8dd118d8dfab20ed",
+  "patchedPackageLockSha256": "1ba3ead7d2e951bdedec0ed22fe7a27cc6ab44c3d5b96345251f0ce27da914ef",
+  "auditLevel": "high"
+}

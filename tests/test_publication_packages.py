@@ -149,6 +149,7 @@ class AgentConnectPairingTests(unittest.TestCase):
         self.assertIn('chmod -R a+rX /opt/woow/pi-paseo-runtime', DOCKERFILE.split('# Stage 2')[0])
 
     def test_combined_adapter_pins_exactly_this_agent_connect_and_this_pi_web(self):
+        # The two plugin archives still describe themselves as one pair for the plugin's own Pi Web 0.10 setup.
         meta = archive_json(OMNIGENT, 'integrations/pi-web/combined.adapter-meta.json')
         self.assertEqual(OMNIGENT['sourceCommit'], '90a8fb6f21224bfef494fb4db9111016a9340c82')
         self.assertEqual(AGENT_CONNECT['sourceCommit'], '5f93b865a63a64bbacbdd9a0401c96575d726111')
@@ -160,12 +161,27 @@ class AgentConnectPairingTests(unittest.TestCase):
         self.assertEqual(meta['omnigent']['adapterPatchSha256'], sha256(archive_member(OMNIGENT, 'integrations/pi-web/adapter.patch')))
         combined = sha256(archive_member(OMNIGENT, 'integrations/pi-web/combined.adapter.patch'))
         self.assertEqual(meta['patchSha256'], combined)
-        self.assertEqual(dockerfile_arg('PI_OMNIGENT_UI_SHA256'), combined)
-        self.assertEqual((meta['baseCommit'], meta['piWebVersion']), (dockerfile_arg('PI_WEB_REF'), dockerfile_arg('PI_WEB_VERSION')))
-        self.assertIn('"next": "16.4.6"', archive_member(OMNIGENT, 'integrations/pi-web/combined.adapter.patch').decode())
-        self.assertIn('"eslint-config-next": "16.4.6"', archive_member(OMNIGENT, 'integrations/pi-web/combined.adapter.patch').decode())
-        self.assertIn('npm ci --include=dev', DOCKERFILE)
-        self.assertIn('npm audit --audit-level=high', DOCKERFILE)
+        self.assertEqual(OMNIGENT['combinedPatchSha256'], combined)
+        self.assertEqual((meta['baseCommit'], meta['piWebVersion']), (OMNIGENT['piWebBaseCommit'], OMNIGENT['piWebVersion']))
+        # The image no longer builds that 0.10 adapter copy: Pi Web is the 0.12.0 source build below.
+        for retired in ('combined.adapter.patch', 'PI_OMNIGENT_UI_SHA256', 'PI_WEB_REF'):
+            self.assertNotIn(retired, DOCKERFILE)
+
+    def test_pi_web_is_the_pinned_0_12_0_source_build(self):
+        pins = json.loads((ROOT / 'patches/pi-web-source/build-pins.json').read_text())
+        patch = (ROOT / pins['patch']).read_bytes()
+        self.assertEqual((pins['package'], pins['version'], pins['sourceRef']), ('@agegr/pi-web', '0.12.0', 'v0.12.0'))
+        self.assertEqual(dockerfile_arg('PI_WEB_VERSION'), pins['version'])
+        self.assertEqual(dockerfile_arg('PI_WEB_SOURCE_COMMIT'), pins['sourceCommit'])
+        self.assertEqual(sha256(patch), pins['patchSha256'])
+        self.assertEqual((pins['nextVersion'], pins['eslintConfigNextVersion']), ('16.4.6', '16.4.6'))
+        self.assertIn(b'+    "next": "16.4.6",', patch)
+        self.assertIn(b'+    "eslint-config-next": "16.4.6",', patch)
+        for step in ('ROOT=/opt/piweb-source/package', 'PINS=/opt/patches/pi-web-source/build-pins.json',
+                     'git -C "$ROOT" apply /opt/patches/pi-web-source/pi-web-0.12.0-next-16.4.6.patch',
+                     'npm ci --include=dev', 'npm audit --audit-level=high', 'ln -s "$ROOT" "$RUNTIME_ROOT"',
+                     'COPY --from=piweb-builder /opt/piweb-source /opt/piweb-source'):
+            self.assertIn(step, DOCKERFILE)
 
     def test_the_bundled_paseo_web_client_is_gone_from_both_archives(self):
         with tarfile.open(PACKAGES / AGENT_CONNECT['file']) as tar:
