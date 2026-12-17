@@ -12,9 +12,9 @@ const staticRoot = '/usr/local/share/pi-ai-accounts-ha';
 const page = `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI 帳號 · Pi Agent</title><link rel="stylesheet" href="/ai-accounts/style.css"></head>
-<body><main><header><h1>AI 帳號</h1></header>
-<section><p id="notice" role="status">這個環境沒有開啟「AI 帳號」頁面。開啟後可以保存、切換 Claude Code／Codex 的登入。</p>
-<p>需要的話，請管理者設定 PI_AI_ACCOUNTS_ENABLED=true 後重新啟動。</p></section>
+<body><p id="notice" role="status">這個環境沒有開啟「AI 帳號」頁面。開啟後可以保存、切換 Claude Code／Codex 的登入。</p>
+<main><header><h1>AI 帳號</h1></header>
+<section><p class="hint">需要的話，請管理者設定 PI_AI_ACCOUNTS_ENABLED=true 後重新啟動。</p></section>
 </main></body></html>
 `;
 const security = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
