@@ -614,7 +614,8 @@ EOF
 
 - **Pi Web 0.12.0，從原始碼建置**（`agegr/pi-web` v0.12.0，commit `894e1a28dbeeb7b457c7712e495d975fe9927b89`），套同一份審過的補丁（Next 16.4.6），建置根也相同（`/opt/piweb-source/package`），三邊共用同一份編譯結果與釘選。不再套 Omnigent 插件給 Pi Web 0.10.0 用的 combined adapter。Pi SDK 由 adapter 的 1.4.0 回到 0.12.0 鎖定的 1.1.0；兩版寫出的對話與 `auth.json` 格式相同，既有資料卷照常可讀。
 - **Pi Web 前面多一層設定頁閘道。** `pi-web-start.sh` 最後改為 `exec node /usr/local/lib/pi-connect/launch.mjs`。閘道佔 `PORT`（30141），設定 → Agent Connect、Omnigent、**AI 帳號** 由 agent 目錄裡各自的 socket 提供；其他請求（含 WebSocket）轉給 `127.0.0.1:30143` 上的 Pi Web（`PI_WEB_UPSTREAM_PORT`；30142 是 nginx sidecar 的埠）。seed 與官方 git 釘選的搬移照舊先跑。
-- **AI 帳號**（存多個 Claude Code／Codex 登入、一鍵切換）只有 `PI_AI_ACCOUNTS_ENABLED=true` 才開。root chart 預設關（`piWeb.aiAccounts.enabled: false`）：這個映像以 root 執行，nginx 也沒有自己的登入。關閉時分頁只顯示固定的「沒有開啟」說明頁，不讀也不寫任何東西。
+- **AI 帳號**（存多個 Claude Code／Codex 登入、一鍵切換）只有 `PI_AI_ACCOUNTS_ENABLED=true` 才開。root chart 預設關（`piWeb.aiAccounts.enabled: false`）：這個映像以 root 執行，nginx 也沒有自己的登入。關閉時分頁只顯示固定的「沒有開啟」說明頁，不讀也不寫任何東西。 PaaS 租戶不受這一版影響：PaaS 映像（`paas/image`）仍以 root 映像 0.3.24 為底；之後改用這一版為底時，PaaS chart 必須設 `PI_AI_ACCOUNTS_ENABLED=true`，否則租戶的 AI 帳號分頁會變成「沒有開啟」說明頁。權杖是空的 Claude Code／Codex 登入檔一律當成沒登入（與 HA 0.15.39、Podman 0.12.0-r12 同一修正）。
+- **啟動順序與 HA、Podman 相同：** 先還原 Agent Connect、再啟動 Pi Web，所以 Agent Connect 啟動慢時，Pod 第一次回應 `/api/home` 也會跟著晚（chart 的 startup probe 約可等 310 秒）。之前 Pi Web 是獨立啟動的。
 - **HA／Podman 已有的修正一併帶進來：** 預覽模式 ID 每次啟動都在私有的 `/tmp/pi-web-preview` 重新產生（之前所有租戶共用映像裡建好的同一組 ID）、外掛快取改成每個資料夾一份（修正切換供應商卡住）、中日韓路徑修正、ChatGPT 裝置 ID。
 - **`pi-omnigent`** 改為 Podman 的白名單 wrapper：拒絕 `install-ui`、`activate`、`install-host`、`launch-web`（插件自己那套 Pi Web 0.10 安裝）。
 - **Chart：** 新增 `piWeb.upstreamPort`（預設 30143；等於 `piWeb.port`、`nginx.port` 或 `ttyd.port` 時拒絕產生）與 `piWeb.aiAccounts.enabled`（預設 false）。`helm test` 也會經由 nginx 檢查三個設定頁。

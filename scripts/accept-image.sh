@@ -81,7 +81,7 @@ done
 id=$(docker create --platform linux/amd64 --label "pi.root.qa=$owner" --network none \
   --memory 3g --cpus 2 --entrypoint /usr/bin/tini "$amd64_image" -- node /opt/woow/tests/image-gateway-smoke.mjs)
 containers+=("$id")
-timeout 300 docker start --attach "$id"
+timeout 480 docker start --attach "$id"
 [[ $(docker inspect -f '{{.State.ExitCode}}' "$id") == 0 ]]
 # The runner can reach an internal bridge by container IP. Do not assume
 # host-port publishing is available; keep external egress disabled.

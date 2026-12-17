@@ -58,8 +58,10 @@ try {
 // there, at load or at listen time, may keep Pi Web or the Omnigent page from starting.
 // The settings gateway (pi-connect/gateway.mjs) forwards /ai-accounts and /api/ai-accounts here.
 // k3s: the page saves and switches sign-ins, so a deployment opts in with exactly
-// PI_AI_ACCOUNTS_ENABLED=true (the PaaS chart does; the root chart leaves it off). Otherwise
-// the same socket serves a static "not enabled" page that reads and writes nothing.
+// PI_AI_ACCOUNTS_ENABLED=true (root chart: piWeb.aiAccounts.enabled, default false). The PaaS
+// chart does not set it yet: the PaaS image still builds on an older root image, and its chart
+// has to set it when that image moves to this one. Otherwise the same socket serves a static
+// "not enabled" page that reads and writes nothing.
 const accountsEnabled = process.env.PI_AI_ACCOUNTS_ENABLED === 'true';
 let accounts;
 try {

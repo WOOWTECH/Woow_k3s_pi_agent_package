@@ -108,10 +108,11 @@ function preview(previous) {
   const liveProps = JSON.parse(fs.readFileSync(`${next}/server/preview-props.json`, 'utf8'));
   for (const key of keys) {
     assert.ok(typeof live[key] === 'string' && live[key].length === (key === 'previewModeId' ? 32 : 64), `${key} shape`);
-    assert.notEqual(live[key], built[key], `${key} differs from the image build`);
-    assert.notEqual(liveProps[key], builtProps[key], `${key} (preview-props) differs from the image build`);
-    assert.equal(liveProps[key], live[key], `${key} is identical in both files Next may read`);
-    if (previous) assert.notEqual(live[key], previous[key], `${key} rotates across restart`);
+    // Booleans only: a failing equal/notEqual would print the live preview secrets into the CI log.
+    assert.ok(live[key] !== built[key], `${key} differs from the image build`);
+    assert.ok(liveProps[key] !== builtProps[key], `${key} (preview-props) differs from the image build`);
+    assert.ok(liveProps[key] === live[key], `${key} is identical in both files Next may read`);
+    if (previous) assert.ok(live[key] !== previous[key], `${key} rotates across restart`);
   }
   return live;
 }
@@ -190,7 +191,10 @@ try {
   assert.equal((await settings('omnigent')).state.phase, 'disabled');
   assert.deepEqual(fs.readFileSync(settingsFile), configBytes, 'restart preserves tenant disables');
   await previewBoundary(preview(first), first);
-  assert.equal(fs.existsSync(path.join(dir, 'omnigent-plugin/onboarding.json')), false);
+  // The plugin's own rule for its state directory (pi-omnigent-plugin src/common.mjs): PI_OMNIGENT_STATE_DIR,
+  // else <agent dir>/omnigent-plugin, and pi-agent-env.sh makes the agent dir PI_AGENT_DATA_DIR.
+  const stateDir = process.env.PI_OMNIGENT_STATE_DIR || path.join(dir, 'omnigent-plugin');
+  assert.equal(fs.existsSync(path.join(stateDir, 'onboarding.json')), false, 'no Omnigent onboarding was started');
   const sessions = fs.existsSync(path.join(dir, 'sessions')) ? fs.readdirSync(path.join(dir, 'sessions'), { recursive: true }).filter(file => String(file).endsWith('.jsonl')) : [];
   assert.deepEqual(sessions, [], 'startup, Settings and restart never create a conversation');
   await stop();

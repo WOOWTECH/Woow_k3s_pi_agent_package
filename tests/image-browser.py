@@ -114,7 +114,10 @@ with sync_playwright() as pw:
                     'home must not show an Agent Connect shortcut'
                 assert not model_requests
 
-                if mobile and page.locator('.sidebar-container.sidebar-closed').count():
+                if mobile:
+                    # The phone drawer closes in an effect after hydration; wait for it (as the HA
+                    # browser test does) instead of checking once and maybe clicking a sliding sidebar.
+                    page.locator('.sidebar-container.sidebar-closed').wait_for(state='attached', timeout=20000)
                     page.get_by_role('button', name='Show sidebar', exact=True).click()
                 page.get_by_role('button', name='Settings', exact=True).click()
                 dialog = page.locator('.settings-dialog-surface')
