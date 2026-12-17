@@ -141,6 +141,9 @@ RUN set -euo pipefail; \
 ARG PI_PASEO_VERSION=0.1.28
 ARG PI_PASEO_SHA256=da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0
 COPY candidate-packages/woowtech-pi-paseo-${PI_PASEO_VERSION}.tgz /tmp/paseo-plugin.tgz
+# npm audit with a short list of advisories accepted with a reason (Windows-only cross-spawn
+# quoting; this image is Linux-only). Any other high or critical advisory still fails the build.
+COPY patches/npm-audit-gate.mjs /opt/patches/npm-audit-gate.mjs
 RUN set -euo pipefail; \
     echo "${PI_PASEO_SHA256}  /tmp/paseo-plugin.tgz" | sha256sum -c -; \
     mkdir -p /opt/woow/pi-paseo-plugin; \
@@ -148,7 +151,7 @@ RUN set -euo pipefail; \
     node -e 'const p=require("/opt/woow/pi-paseo-plugin/package.json"); if(p.name!=="@woowtech/pi-paseo" || p.version!==process.argv[1]) throw Error("unexpected Paseo release")' "${PI_PASEO_VERSION}"; \
     PASEO_RUNTIME=$(node --input-type=module -e 'import {prepareRuntimeManifest} from "/opt/woow/pi-paseo-plugin/src/runtime-layout.mjs"; console.log(prepareRuntimeManifest({runtimeDir:"/opt/woow/pi-paseo-runtime"}))'); \
     npm ci --prefix "$PASEO_RUNTIME" --omit=dev --no-audit --no-fund; \
-    npm audit --prefix "$PASEO_RUNTIME" --omit=dev --audit-level=high --no-fund; \
+    node /opt/patches/npm-audit-gate.mjs paseo "$PASEO_RUNTIME"; \
     # The runtime lockfile records only os/cpu for the Claude SDK binaries, so npm
     # installs the musl build next to the glibc one (~230 MiB per architecture).
     # The SDK tries the glibc build first; on this Debian image musl never runs.
@@ -431,6 +434,7 @@ ENV PI_OMNIGENT_PLUGIN_ROOT=/opt/woow/pi-omnigent-plugin \
 # not need GitHub or npm access. `--legacy-peer-deps` is required by Pi's peer
 # dependency contract and matches the package's documented installation mode.
 COPY patches/patch-shared-runtime-discovery.mjs /opt/patches/patch-shared-runtime-discovery.mjs
+COPY patches/npm-audit-gate.mjs /opt/patches/npm-audit-gate.mjs
 COPY tests/image-engine-discovery.mjs /opt/woow/tests/image-engine-discovery.mjs
 ARG PI_SHARED_RUNTIME_REF=e51849dfa340a2f91bcc7041092749d1b4859c70
 COPY candidate-packages/woowtech-pi-agent-shared-runtime-0.1.6.tgz /tmp/shared-runtime.tgz
@@ -442,7 +446,7 @@ RUN set -euo pipefail; \
     node -e 'const p=require("/opt/woow/pi-agent-shared-runtime/package.json"); if(p.name!=="@woowtech/pi-agent-shared-runtime"||p.version!=="0.1.6") throw new Error("unexpected shared runtime candidate");'; \
     rm /tmp/shared-runtime.tgz; \
     npm ci --prefix /opt/woow/pi-agent-shared-runtime --omit=dev --legacy-peer-deps --ignore-scripts; \
-    npm audit --prefix /opt/woow/pi-agent-shared-runtime --omit=dev --legacy-peer-deps --audit-level=high --no-fund; \
+    node /opt/patches/npm-audit-gate.mjs shared /opt/woow/pi-agent-shared-runtime --legacy-peer-deps; \
     node /opt/patches/patch-shared-runtime-discovery.mjs /opt/woow/pi-agent-shared-runtime/src/runtime.mjs; \
     node /opt/woow/tests/image-engine-discovery.mjs; \
     node -e 'const p=require("/opt/woow/pi-agent-shared-runtime/package.json"); if(p.name!=="@woowtech/pi-agent-shared-runtime") throw new Error("unexpected shared runtime package"); import("/opt/woow/pi-agent-shared-runtime/src/sync.mjs").then(()=>console.log("[build] shared runtime bundle OK"))'; \
