@@ -17,11 +17,15 @@ def candidate(env):
     assert re.fullmatch(r'[0-9a-f]{40}', revision)
     assert re.fullmatch(r'[1-9][0-9]*', run) and re.fullmatch(r'[1-9][0-9]*', attempt)
     ref = env['GITHUB_REF']
-    assert ref == 'refs/heads/main' or re.fullmatch(r'refs/tags/v\d+\.\d+\.\d+', ref)
+    # TRIAL BRANCH ONLY (GitHub-only, never merged): a manual run on refs/heads/trial/* names a
+    # trial- candidate so the real build and acceptance can run before the Gitea PR is merged.
+    # image-publication.py still accepts only main or v* candidates, so a trial image cannot be published.
+    trial = bool(re.fullmatch(r'refs/heads/trial/[A-Za-z0-9._-]+', ref)) and env['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
+    assert ref == 'refs/heads/main' or re.fullmatch(r'refs/tags/v\d+\.\d+\.\d+', ref) or trial
     assert env['GITHUB_EVENT_NAME'] in ('push', 'workflow_dispatch')
     return dict(schema=1, repository=REPOSITORY, image=IMAGE, revision=revision,
                 run_id=int(run), run_attempt=int(attempt), ref=ref,
-                tag=f'sha-{revision}-{run}-{attempt}', event=env['GITHUB_EVENT_NAME'])
+                tag=f'{"trial-" if trial else ""}sha-{revision}-{run}-{attempt}', event=env['GITHUB_EVENT_NAME'])
 
 
 if __name__ == '__main__':
