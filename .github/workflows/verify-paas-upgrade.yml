@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ['old,old,old', 'new,new,new', 'old,new,new', 'old,new,rollback']
+        scenario: ['old,old,old,old', 'new,new,new,new', 'old,new,new,new', 'old,new,rollback,new']
     env:
       NEW_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:08ff0972a08c723ca99f8eac2f5b4cab19ae09ede98ba8395eacfd6339137e0e
       OLD_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:8736cee93c7343e2b4e7775cd0ab0340c50b7ba409ff283ec8b39b0f4fba3f0a

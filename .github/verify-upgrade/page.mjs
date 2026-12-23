@@ -23,13 +23,18 @@ await page.goto(base + '/paseo/setup', { waitUntil: 'domcontentloaded', timeout:
 await page.waitForSelector('#start', { timeout: 60000 });
 const arrival = await until(n => !/讀取/.test(n), 60);
 const result = { label, arrival, start: null };
-if (!/服務已啟動/.test(arrival || '')) {
+async function start(kind) {
   await until((n, s) => s === '啟動服務', 30);
   const t0 = Date.now(); await page.click('#start');
   await until((n, s) => s === '啟動中…' || /服務已啟動/.test(n), 10);
-  const n = await until((n, s) => s !== '啟動中…' && !/正在啟動|讀取中/.test(n), 200);
-  result.start = { seconds: (Date.now() - t0) / 1000, started: /服務已啟動/.test(n || ''), notice: n };
-  log(`start: ${result.start.seconds.toFixed(2)} s started=${result.start.started}`);
+  const n = await until((n, s) => s !== '啟動中…' && !/正在啟動|讀取/.test(n), 200);
+  const r = { seconds: (Date.now() - t0) / 1000, started: /服務已啟動/.test(n || ''), notice: n };
+  log(`${kind}: ${r.seconds.toFixed(2)} s started=${r.started}`);
+  return r;
+}
+if (!/服務已啟動/.test(arrival || '')) {
+  result.start = await start('start');
+  if (!result.start.started) { await page.waitForTimeout(2000); result.retry = await start('retry'); }
 }
 await page.waitForTimeout(3000);
 result.final = await text('#notice');
