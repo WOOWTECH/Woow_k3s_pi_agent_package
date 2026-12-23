@@ -21,7 +21,7 @@ async function until(test, secs) {
 }
 await page.goto(base + '/paseo/setup', { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForSelector('#start', { timeout: 60000 });
-const arrival = await until(n => !/讀取中/.test(n), 60);
+const arrival = await until(n => !/讀取/.test(n), 60);
 const result = { label, arrival, start: null };
 if (!/服務已啟動/.test(arrival || '')) {
   await until((n, s) => s === '啟動服務', 30);

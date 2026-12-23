@@ -17,6 +17,10 @@ jobs:
   upgrade:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ['old,old,old', 'new,new,new', 'old,new,new', 'old,new,rollback']
     env:
       NEW_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:08ff0972a08c723ca99f8eac2f5b4cab19ae09ede98ba8395eacfd6339137e0e
       OLD_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:8736cee93c7343e2b4e7775cd0ab0340c50b7ba409ff283ec8b39b0f4fba3f0a
@@ -38,12 +42,12 @@ jobs:
         run: |
           docker pull --platform linux/amd64 "$NEW_IMAGE"
           docker pull --platform linux/amd64 "$OLD_IMAGE"
-      - name: Old -> new -> old on one volume
-        run: bash .github/verify-upgrade/run.sh "$OLD_IMAGE" "$NEW_IMAGE"
+      - name: Scenario ${{ matrix.scenario }} on one volume
+        run: bash .github/verify-upgrade/run.sh "$OLD_IMAGE" "$NEW_IMAGE" "${{ matrix.scenario }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-paas-upgrade
+          name: verify-paas-upgrade-${{ strategy.job-index }}
           path: |
             snap-*.txt
             page-*.json
