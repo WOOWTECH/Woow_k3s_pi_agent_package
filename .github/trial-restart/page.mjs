@@ -2,7 +2,7 @@
 //   node page.mjs <base> <label> <out.json> <click|watch> <container-start-epoch-ms>
 // click: like a user who presses 啟動服務 as soon as the page shows it (unless the service already shows as started);
 //        the time runs from that click until the page settles. A failed press is retried once after 2 s.
-// watch: never clicks; records whether and when the page reaches 「服務已啟動 · …」 by itself.
+// watch: never clicks; reloads the page every 3 s and records whether and when it shows 「服務已啟動 · …」 by itself.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 const [base, label, out, mode, startedAtText] = process.argv.slice(2);
@@ -45,7 +45,14 @@ if (mode === 'click') {
     if (!result.press.started) { await page.waitForTimeout(2000); result.retry = await press('retry'); }
   }
 } else {
-  const n = await until(n => STARTED.test(n) || /服務啟動失敗|最近一次錯誤/.test(n), 150);
+  // The page only polls while it is starting something itself, so the status is read again by reloading it every 3 s.
+  let n = null; const end = Date.now() + 150000;
+  while (Date.now() < end) {
+    n = await until(n => !/讀取/.test(n), 30);
+    if (STARTED.test(n || '') || /服務啟動失敗|最近一次錯誤/.test(n || '')) break;
+    await page.waitForTimeout(3000);
+    await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('#start', { timeout: 60000 });
+  }
   result.watch = { started: STARTED.test(n || ''), notice: n, sinceContainerStart: sinceStart() };
   log(`watch: started=${result.watch.started} after ${result.watch.sinceContainerStart.toFixed(2)} s from container start`);
 }
