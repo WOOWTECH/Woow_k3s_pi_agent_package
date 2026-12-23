@@ -1,0 +1,52 @@
+name: verify-paas-upgrade
+
+# VERIFIER TRIAL ONLY (GitHub-only, never merged): main image (Agent Connect 0.1.28) -> trial candidate
+# (0.1.29) -> main image again, on one volume, each step a container restart like a pod restart.
+on:
+  push:
+    branches: ['trial/verify-paas-upgrade-20261223']
+    paths:
+      - '.github/workflows/verify-paas-upgrade.yml'
+      - '.github/verify-upgrade/**'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NEW_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:08ff0972a08c723ca99f8eac2f5b4cab19ae09ede98ba8395eacfd6339137e0e
+      OLD_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:8736cee93c7343e2b4e7775cd0ab0340c50b7ba409ff283ec8b39b0f4fba3f0a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --no-fund --no-audit playwright@1.56.0
+          npx playwright install --with-deps chromium
+      - name: Pull both images
+        run: |
+          docker pull --platform linux/amd64 "$NEW_IMAGE"
+          docker pull --platform linux/amd64 "$OLD_IMAGE"
+      - name: Old -> new -> old on one volume
+        run: bash .github/verify-upgrade/run.sh "$OLD_IMAGE" "$NEW_IMAGE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-paas-upgrade
+          path: |
+            snap-*.txt
+            page-*.json
+            container-*.log
+          if-no-files-found: warn
+          retention-days: 14
