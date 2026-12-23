@@ -614,6 +614,7 @@ EOF
 - **啟動失敗時說明原因**：依外掛自己的錯誤代碼用白話說明（例如 DAEMON_IDENTITY_UNSAFE），不再只寫「請查看外掛紀錄」。bridge 只傳出代碼與時間（`errorCode`、`errorAt`），而且只放行外掛自己的代碼；Node 或系統代碼一律顯示為 RUNTIME_FAILED。上一次啟動留下的錯誤不會讓這次啟動提早結束。
 - **外掛沒有排程啟動時**（例如 Agent Connect 0.1.28 遇到 0.11.2 時代留下的停止紀錄）立即說明，不再等 120 秒。內建外掛不變（Agent Connect 0.1.28、Omnigent 0.3.43）。
 - **AI 帳號**：`store.mjs` 換成 Podman／原生版的同一份檔案（多了 `linkPolicy`／`containRoot`／`claudeCredentials` 選項）。本映像不傳這些選項，登入、切換、登出的行為不變。
+- **Pi Web lock（npm audit）**：建置時的 `npm audit --audit-level=high` 從 2026-12-22 起擋下 4 個新公布的 high（es-toolkit GHSA-mc5p-3gj7-h877；parse5 GHSA-wp8c-jm64-5g84，經 hast-util-raw／hast-util-from-html）。原始碼 patch 的 package-lock 只在原本的版本範圍內更新三個套件（es-toolkit 1.54.0、hast-util-raw 9.2.2、hast-util-from-html 2.1.0，後兩者改用 parse5 8.1.1），`package.json` 不變；現在 0 個 high／critical。lock（`8b3c096d…`）與 `patches/patch-omnigent-settings.mjs` 重建後的 pin 都與 HA 0.15.42 相同；HA 的 CI 用這份 lock 建置並跑嚴格的設定頁 patch。
 - `app.js`、`bridge.mjs`、`store.mjs` 與 Podman 0.12.0-r15 位元組相同。測試：`tests/paseo-settings-page.test.mjs`（假時鐘，8 項）與 `tests/ai-accounts-contain.test.mjs`（7 項）加進兩份 CI 清單；`tests/connect-paseo.test.mjs` 換成 Podman r15 的版本；`tests/paseo-settings-browser.mjs` 用 Chromium 重播時間線（需要預先裝好的 Playwright，不進 CI）。租戶要等新的根映像、PaaS 映像與 chart 上線後才會看到。
 
 ## Pi Web 0.12.0 — 與 HA 外掛、Podman 映像相同的 Pi Web、設定頁閘道與設定頁
