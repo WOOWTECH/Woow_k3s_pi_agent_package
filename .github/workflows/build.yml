@@ -111,7 +111,7 @@ jobs:
             type=gha,scope=${{ steps.platforms.outputs.scope }}
             type=gha,scope=buildkit
             type=gha,scope=pi-agent-amd64
-          cache-to: type=gha,scope=${{ steps.platforms.outputs.scope }},mode=max
+          # TRIAL BRANCH ONLY: read the cache, never write it (do not evict main's caches).
           provenance: false
 
       - name: Record exact candidate
