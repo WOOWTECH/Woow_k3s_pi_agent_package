@@ -623,7 +623,8 @@ EOF
 
 - **先停止再啟動不會再停在「啟動中」**；舊版留下、多了群組權限的 daemon 身分檔會修正成 0600（以前會以 DAEMON_IDENTITY_UNSAFE 拒絕）。狀態帶外掛的 `errorCode`，設定頁用白話顯示原因。
 - **語音聽寫預設關閉**；使用者自己設過的值保留。
-- **升級：** 還在執行的 0.1.28 daemon 會繼續服務並回報一次 `RESTART_REQUIRED`，停止再啟動後換到新 runtime。身分、配對、工作區、Tasks 與設定都保留；退回含 0.1.28 的映像會回到 runtime `0.18.1-r1-5c179b2ea977`。
+- **升級（pod 重啟）：** 舊 pod 的 daemon 會跟著 pod 結束；原本是開著的 Agent Connect 會自己在新 runtime 上再啟動（k3s 上不會出現 `RESTART_REQUIRED`）。身分、配對、工作區、Tasks 與設定都保留；退回含 0.1.28 的映像會回到 runtime `0.18.1-r1-5c179b2ea977`。
+- **pod 重啟後第一次啟動不再隨機失敗。** 舊 pod 會在 volume 上留下 `paseo.pid`，新容器裡的程序可能剛好拿到同一個 PID，外掛就把它當成不是自己的 daemon（DAEMON_NOT_OWNED／COMMAND_FAILED／DAEMON_UNREACHABLE，12-23 試跑約半數的第一次啟動）。`pi-web-start.sh` 在任何東西啟動 Paseo 之前把這個檔案移到旁邊（`pi-paseo-boot-pid.mjs`，只改名、不刪除）；只要有 Paseo 程序在跑或任何一項無法確認，就不動它。沒有這一步的映像仍有這個問題。
 - **建置稽核：** 0.1.29 的 runtime lock 固定 parse5 8.1.1、hono 4.13.28、cross-spawn 7.1.2。用 0.1.28 時 Paseo runtime 的稽核閘會擋下 parse5 GHSA-wp8c-jm64-5g84；現在報告是空的，也不再接受任何例外（cross-spawn 的例外只留給共用 runtime）。
 - **兩個插件一起換。** Omnigent 0.3.44 接受 Agent Connect 0.1.29 與 0.1.28；映像同時安裝兩者，退回時也一起退回。
 

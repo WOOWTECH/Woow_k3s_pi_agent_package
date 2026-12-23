@@ -62,6 +62,11 @@ fi
 # removal, and starts its watcher without creating a chat session or prompt.
 /usr/local/bin/pi-shared-runtime-seed.sh
 
+# The Paseo daemon of the previous container died with it and left its PID file
+# on the volume; a new process here can get that PID and make the first Agent
+# Connect start fail. Moved aside (never deleted) before anything starts Paseo.
+node /usr/local/bin/pi-paseo-boot-pid.mjs || log "Paseo PID check needs attention"
+
 # Seed once before package discovery. Registration and service preparation do
 # not create conversations; both integrations are configured from Settings.
 node /usr/local/bin/pi-paseo-seed.mjs || log "Paseo setup needs attention in Plugins"

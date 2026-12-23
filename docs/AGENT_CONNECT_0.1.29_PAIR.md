@@ -38,8 +38,23 @@ the gate stopped on parse5 GHSA-wp8c-jm64-5g84 (high, published 2026-12-22); wit
 the three Windows-only cross-spawn exceptions would fail as stale ("no longer matches"), so they were removed from
 the Paseo runtime. The shared runtime 0.1.6 still pins cross-spawn 7.0.6 and keeps them.
 
-After the image restarts:
+After the image update (on k3s that is a pod restart):
 
-- A running Agent Connect 0.1.28 daemon keeps serving and reports `RESTART_REQUIRED` once; stop and start moves
-  it to the new revision. Daemon identity, pairing, workspaces, Tasks and config are kept.
+- The old pod's daemon ends with the pod, so there is no `RESTART_REQUIRED` here (that applies where a daemon
+  outlives a plugin update, such as Native). When Agent Connect was on, the launcher starts it again on the new
+  revision by itself; pressing 啟動服務 meanwhile joins that start. Daemon identity, pairing, workspaces, Tasks
+  and config are kept.
 - Rolling back to an image with 0.1.28 returns to runtime `0.18.1-r1-5c179b2ea977`.
+
+Pod restart and the PID file: the daemon that died with the old pod leaves `pi-paseo/daemon/paseo.pid` on the
+volume. In the new pod PIDs start again from 1, and while Agent Connect starts, a short-lived process can get the
+recorded PID; the plugin then took the old file for a live daemon it does not own and the start failed
+(DAEMON_NOT_OWNED, COMMAND_FAILED or DAEMON_UNREACHABLE; in the 2026-12-23 trial 7 of 14 first starts after a restart
+with 0.1.29 and 3 of 8 with 0.1.28). `pi-web-start.sh` now runs `pi-paseo-boot-pid.mjs` before anything can start
+Paseo. It renames that file to `.paseo.pid.stale-boot-<time>-<uuid>` beside it (never deletes it; the newest 5 such
+files are kept), under the plugin's own PID transition lock, and leaves it in place when it cannot be sure: a link
+in the path, a home that is not this user's 0700 directory, a file that is not this user's single-link PID record,
+the transition lock held by someone else, or any process of this user running Paseo or not inspectable. The volume
+is RWO with a Recreate strategy and a restarted container has a new PID namespace, so nothing of the old pod can
+still own the file at that point. An image without this step (the current main image, or a rollback to it) still
+has the race; pressing 啟動服務 again after a few seconds then starts it.

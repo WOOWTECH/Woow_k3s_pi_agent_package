@@ -1,8 +1,8 @@
 # Agent Connect coordinated release candidate — 2026-12-23
 
 This isolated root-image companion pins the exact peer-matched stable release archives.
-It remains unpublished: no OCI image was built or published, and no PaaS
-BASE digest or mirror was changed.
+Only amd64 trial images of Gitea PR #44 were built (non-release `trial-sha-…` tags on GHCR, see the PR);
+nothing was published, `main`/`latest` did not move, and no PaaS BASE digest or mirror was changed.
 
 | Input | Candidate | Source head | Archive SHA-256 |
 | --- | --- | --- | --- |
