@@ -1,0 +1,62 @@
+name: trial-agent-connect-timing
+
+# TRIAL BRANCH ONLY (GitHub-only, never merged): times Settings → Agent Connect 「啟動服務」 in headless
+# Chromium for the trial candidate image and for the current main image, on the same runner.
+on:
+  push:
+    branches: ['trial/agent-connect-0129-bootpid-20261223']
+    paths:
+      - '.github/workflows/trial-agent-connect-timing.yml'
+      - '.github/trial-timing/**'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NEW_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:c3facd327f936115e002df2be5da81921463292987012b9ff0dca598617e1f2c
+      OLD_IMAGE: ghcr.io/woowtech/woow-k3s-pi-agent@sha256:8736cee93c7343e2b4e7775cd0ab0340c50b7ba409ff283ec8b39b0f4fba3f0a
+      CYCLES: '5'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --no-fund --no-audit playwright@1.56.0
+          npx playwright install --with-deps chromium
+      - name: Pull both images
+        run: |
+          docker pull --platform linux/amd64 "$NEW_IMAGE"
+          docker pull --platform linux/amd64 "$OLD_IMAGE"
+      - name: Time the trial candidate (Agent Connect 0.1.29 + boot PID step, 1-second polling)
+        run: bash .github/trial-timing/run.sh new "$NEW_IMAGE" "$CYCLES"
+      - name: Time the current main image (Agent Connect 0.1.28, old page)
+        if: always()
+        run: bash .github/trial-timing/run.sh old "$OLD_IMAGE" "$CYCLES"
+      - name: Summary
+        if: always()
+        run: |
+          node -e '
+            const fs=require("fs");
+            for (const l of ["new","old"]) { if (!fs.existsSync(`timing-${l}.json`)) { console.log(l, "no result"); continue; }
+              const r=JSON.parse(fs.readFileSync(`timing-${l}.json`));
+              console.log(l, "median", r.median, "starts", r.results.map(x=>x.kind+"="+x.seconds.toFixed(2)+(x.started?"":"(not started)")).join(" "));
+              if (r.failure) console.log(l, "failure", r.failure.seconds.toFixed(2), "plainReason", r.failure.plainReason, JSON.stringify(r.failure.notice)); }' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-connect-start-timing
+          path: timing-*
+          if-no-files-found: warn
+          retention-days: 14
