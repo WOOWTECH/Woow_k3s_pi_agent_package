@@ -608,6 +608,14 @@ EOF
   <sub>由 <a href="https://github.com/WOOWTECH">WOOWTECH</a> 用心打造 &bull; 基於 k3s</sub>
 </p>
 
+## Agent Connect 啟動回饋與 AI 帳號 store — 與 HA 0.15.42、Podman 0.12.0-r15 相同的檔案
+
+- **設定 → Agent Connect 啟動中每秒查一次狀態**（原本每次回應後再等 3 秒），最長仍是 120 秒，確認啟動後立刻停止查詢。照 2026-12-23 在 pi1 實測的時間線，「服務已啟動」平均早約 1.4 秒出現。
+- **啟動失敗時說明原因**：依外掛自己的錯誤代碼用白話說明（例如 DAEMON_IDENTITY_UNSAFE），不再只寫「請查看外掛紀錄」。bridge 只傳出代碼與時間（`errorCode`、`errorAt`），而且只放行外掛自己的代碼；Node 或系統代碼一律顯示為 RUNTIME_FAILED。上一次啟動留下的錯誤不會讓這次啟動提早結束。
+- **外掛沒有排程啟動時**（例如 Agent Connect 0.1.28 遇到 0.11.2 時代留下的停止紀錄）立即說明，不再等 120 秒。內建外掛不變（Agent Connect 0.1.28、Omnigent 0.3.43）。
+- **AI 帳號**：`store.mjs` 換成 Podman／原生版的同一份檔案（多了 `linkPolicy`／`containRoot`／`claudeCredentials` 選項）。本映像不傳這些選項，登入、切換、登出的行為不變。
+- `app.js`、`bridge.mjs`、`store.mjs` 與 Podman 0.12.0-r15 位元組相同。測試：`tests/paseo-settings-page.test.mjs`（假時鐘，8 項）與 `tests/ai-accounts-contain.test.mjs`（7 項）加進兩份 CI 清單；`tests/connect-paseo.test.mjs` 換成 Podman r15 的版本；`tests/paseo-settings-browser.mjs` 用 Chromium 重播時間線（需要預先裝好的 Playwright，不進 CI）。租戶要等新的根映像、PaaS 映像與 chart 上線後才會看到。
+
 ## Pi Web 0.12.0 — 與 HA 外掛、Podman 映像相同的 Pi Web、設定頁閘道與設定頁
 
 映像現在跑的就是 Home Assistant 外掛和 Podman 映像（Podman 0.12.0-r11）在跑的那一套：

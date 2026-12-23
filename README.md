@@ -639,6 +639,14 @@ Bundled software keeps its own licence: `@agegr/pi-web`, `@earendil-works/pi-cod
   <sub>Built by <a href="https://github.com/WOOWTECH">WOOWTECH</a> &bull; Powered by k3s</sub>
 </p>
 
+## Agent Connect start feedback and the AI 帳號 store — the same files as HA 0.15.42 and Podman 0.12.0-r15
+
+- **Settings → Agent Connect asks every second while a start runs** (it asked 3 s after each answer), still for at most 120 s, and stops as soon as the start is confirmed. On the timelines measured on pi1 on 2026-12-23 「服務已啟動」 shows about 1.4 s sooner on average.
+- **A failed start says why** in plain Traditional Chinese from the plugin's own error code (for example DAEMON_IDENTITY_UNSAFE), instead of only 「請查看外掛紀錄」. The bridge passes only the code and its time (`errorCode`, `errorAt`) and only the plugin's own codes; a Node or system code becomes RUNTIME_FAILED. An error left from an earlier start no longer ends a new one.
+- **A start the plugin did not schedule** (Agent Connect 0.1.28 with an off left from the 0.11.2 era) is reported at once instead of after 120 s. The bundled plugins are unchanged (Agent Connect 0.1.28, Omnigent 0.3.43).
+- **AI 帳號:** `store.mjs` is the Podman/Native file (new `linkPolicy`/`containRoot`/`claudeCredentials` options). This image does not pass them, so login, switch and sign-out behave as before.
+- `app.js`, `bridge.mjs` and `store.mjs` are byte-identical to Podman 0.12.0-r15. Tests: `tests/paseo-settings-page.test.mjs` (fake clock, 8 tests) and `tests/ai-accounts-contain.test.mjs` (7 tests) run in both CI lists; `tests/connect-paseo.test.mjs` is Podman's r15 copy; `tests/paseo-settings-browser.mjs` replays the timelines in Chromium (needs a preinstalled Playwright; not run in CI). Tenants see this only after a new root image, PaaS image and chart reach them.
+
 ## Pi Web 0.12.0 — the same Pi Web, settings gateway and settings pages as the HA add-on and the Podman image
 
 The image now runs exactly what the Home Assistant add-on and the Podman image run (Podman 0.12.0-r11):
