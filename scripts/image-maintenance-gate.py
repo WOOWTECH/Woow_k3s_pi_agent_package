@@ -18,9 +18,9 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PINS_SHA = '421062a35110a5e45af284d17de6576761cb9be563b4d0f4d1be366bf234ae9e'
+PINS_SHA = 'f6a91fca367a14f32cbf73a7e66e6ca6bd60bdc3238bf5b7a746b397c9d29776'
 PUBLICATION_SHA = '93ac8618fe64329872681f1eb6a94146c249e101458ed8e8af72dc0bca19abd8'
-ARCHIVE_SHA = 'a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420'
+ARCHIVE_SHA = 'bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091'
 NEGATIVES = {'source-drift', 'shared-source-inode', 'console-script-drift', 'unchecked-pyc'}
 AFTER = '68f4c2a3c0a3aa75436a15828e325bd279995435d83931d93b12516cca303962'
 IMAGE_INFO = '{"Id":{{json .Id}},"Os":{{json .Os}},"Architecture":{{json .Architecture}},"revision":{{json (index .Config.Labels "org.opencontainers.image.revision")}}}'

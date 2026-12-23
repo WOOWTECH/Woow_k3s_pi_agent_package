@@ -237,8 +237,8 @@ class SourceAndReceiptTests(unittest.TestCase):
 
     def test_root_plugin_files_and_every_packaged_pin_are_exact(self):
         pins, _, _ = gate.validated_payload()
-        expected = {'Dockerfile': '2fd18b9399e1ca387b4734caa0401a0ce9f0dd15790747cd6d24068e2b518884',
-                    'candidate-packages/manifest.json': 'b2a73ddf1e63c513226950a038bb9bbcc0724857dce75b396d3c09efb100f928'}
+        expected = {'Dockerfile': '7e49407aaf557423f82fb492fff32eeb722688f076092ec9d0e5db3b5bc92889',
+                    'candidate-packages/manifest.json': 'bf503b35c5834ea3638a621bd7b00b110eeb8729049a06d34d5ae5fa8ae3e8e4'}
         for name, digest in expected.items(): self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest)
         with tarfile.open(ROOT / ARCHIVE) as archive:
             files = {m.name.removeprefix('package/'): m for m in archive if m.isfile()}

@@ -56,7 +56,7 @@ export function validateRefusal(result, calls, reason) {
 }
 
 function pinnedPlugin(pins) {
-  assert.equal(pins.pluginArchiveSha256, 'a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420');
+  assert.equal(pins.pluginArchiveSha256, 'bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091');
   for (const [relative, pin] of Object.entries(pins.pluginFiles)) {
     const file = path.join(ROOT, relative);
     for (let parent = path.dirname(file); parent !== '/'; parent = path.dirname(parent)) {

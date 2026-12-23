@@ -1,18 +1,19 @@
-# Agent Connect coordinated release candidate — 2026-11-29
+# Agent Connect coordinated release candidate — 2026-12-23
 
 This isolated root-image companion pins the exact peer-matched stable release archives.
-It remains unpublished: no OCI image was built or published, and no PaaS
-BASE digest or mirror was changed.
+Only amd64 trial images of Gitea PR #44 were built (non-release `trial-sha-…` tags on GHCR, see the PR);
+nothing was published, `main`/`latest` did not move, and no PaaS BASE digest or mirror was changed.
 
 | Input | Candidate | Source head | Archive SHA-256 |
 | --- | --- | --- | --- |
-| `@woowtech/pi-paseo` (Agent Connect) | 0.1.28 | `5f93b865a63a64bbacbdd9a0401c96575d726111` (source/archive commit) | `da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0` |
-| `@woowtech/pi-omnigent-plugin` | 0.3.43 | `90a8fb6f21224bfef494fb4db9111016a9340c82` | `a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420` |
-| Combined Pi Web 0.10 adapter | 0.3.43 | bound to both heads above | `8d55d6824307023eed5ead7fa89080650d3981fae1746378db9a400fab8a9632` |
+| `@woowtech/pi-paseo` (Agent Connect) | 0.1.29 | `d6952702252477412e26e3ab7f3ee6bd8d892b7f` (source/archive commit) | `49ac82a60d8ef0bcd71acb1ca822bcec83e80ac7a34f13e37ae1f0582715adb7` |
+| `@woowtech/pi-omnigent-plugin` | 0.3.44 | `22fd01dd5ba51f884ed5ed6b56374444231432ab` | `bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091` |
+| Combined Pi Web 0.10 adapter | 0.3.44 | bound to both heads above | `5762db121641d8c686003d57c45a0b31264022d9357f1bcbcf35e0246e7356b6` |
 
 Agent Connect includes official Paseo `0.18.1`, runtime
-`0.18.1-r1-5c179b2ea977`, and the Better Paseo builtin rebuilt from woowtech-smart
-`15153f0c` ([pair note](AGENT_CONNECT_0.1.28_PAIR.md)). Its adapter
+`0.18.1-r1-650ff47586d4`, and the Better Paseo builtin rebuilt from woowtech-smart
+`15153f0c` ([pair note](AGENT_CONNECT_0.1.29_PAIR.md); before it,
+[0.1.28](AGENT_CONNECT_0.1.28_PAIR.md)). Its adapter
 SHA-256 is `22d3a604d0c3ddc9305afe07f9f68524bec906fddb16636c08ac2783b4442a6c`.
 The combined adapter metadata binds those exact versions and adapter digests.
 

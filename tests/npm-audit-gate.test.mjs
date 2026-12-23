@@ -7,8 +7,8 @@ import { ACCEPTED, decide } from '../patches/npm-audit-gate.mjs';
 
 const advisory = (name, ghsa, severity) => ({ source: 1, name, dependency: name, title: `${name} advisory`,
   url: `https://github.com/advisories/${ghsa}`, severity, cwe: [], cvss: { score: 0, vectorString: null }, range: '<9' });
-// The shape npm 10 prints for the Paseo runtime today: cross-spawn carries the three advisories,
-// the packages above it are listed only by name.
+// The shape npm 10 prints for the shared runtime today (and printed for the Paseo runtime up to
+// Agent Connect 0.1.28): cross-spawn carries the three advisories, the packages above it are listed only by name.
 const crossSpawn = () => ({
   'cross-spawn': { name: 'cross-spawn', severity: 'critical', isDirect: false, range: '7.0.0 - 7.1.0', nodes: ['node_modules/cross-spawn'],
     via: [advisory('cross-spawn', 'GHSA-ghv9-86vm-4v8m', 'critical'), advisory('cross-spawn', 'GHSA-m6qr-m48x-3xhh', 'high'),
@@ -19,24 +19,32 @@ const crossSpawn = () => ({
 });
 const report = vulnerabilities => ({ auditReportVersion: 2, vulnerabilities, metadata: {} });
 
-test('the three Windows-only cross-spawn advisories pass with their reasons; dependents add nothing', () => {
-  for (const runtime of ['paseo', 'shared']) {
-    const result = decide(report(crossSpawn()), ACCEPTED[runtime]);
-    assert.equal(result.ok, true, result.problems.join('; '));
-    assert.deepEqual(result.accepted.map(item => item.advisory).sort(), ['GHSA-ghv9-86vm-4v8m', 'GHSA-m6qr-m48x-3xhh', 'GHSA-w3gc-668g-rf8f']);
-    assert.ok(result.accepted.every(item => item.package === 'cross-spawn' && /Windows-only/.test(item.reason)));
-  }
+test('the three Windows-only cross-spawn advisories pass with their reasons in the shared runtime; dependents add nothing', () => {
+  const result = decide(report(crossSpawn()), ACCEPTED.shared);
+  assert.equal(result.ok, true, result.problems.join('; '));
+  assert.deepEqual(result.accepted.map(item => item.advisory).sort(), ['GHSA-ghv9-86vm-4v8m', 'GHSA-m6qr-m48x-3xhh', 'GHSA-w3gc-668g-rf8f']);
+  assert.ok(result.accepted.every(item => item.package === 'cross-spawn' && /Windows-only/.test(item.reason)));
+});
+
+test('the Paseo runtime (Agent Connect 0.1.29, cross-spawn 7.1.2) accepts nothing: its clean audit passes, cross-spawn 7.0.6 fails', () => {
+  assert.deepEqual(Object.keys(ACCEPTED.paseo), []);
+  assert.ok(Object.isFrozen(ACCEPTED.paseo));
+  assert.deepEqual(decide(report({}), ACCEPTED.paseo), { ok: true, accepted: [], problems: [] });
+  const result = decide(report(crossSpawn()), ACCEPTED.paseo);
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.problems.sort(), ['critical GHSA-ghv9-86vm-4v8m in cross-spawn', 'high GHSA-m6qr-m48x-3xhh in cross-spawn',
+    'high GHSA-w3gc-668g-rf8f in cross-spawn']);
 });
 
 test('any other high or critical advisory still fails, and moderate ones stay outside the rule', () => {
   const vulnerabilities = crossSpawn();
   vulnerabilities.undici = { name: 'undici', severity: 'high', via: [advisory('undici', 'GHSA-aaaa-bbbb-cccc', 'high')] };
   vulnerabilities.ws = { name: 'ws', severity: 'moderate', via: [advisory('ws', 'GHSA-dddd-eeee-ffff', 'moderate')] };
-  const result = decide(report(vulnerabilities), ACCEPTED.paseo);
+  const result = decide(report(vulnerabilities), ACCEPTED.shared);
   assert.equal(result.ok, false);
   assert.deepEqual(result.problems, ['high GHSA-aaaa-bbbb-cccc in undici']);
   vulnerabilities['cross-spawn'].via.push(advisory('cross-spawn', 'GHSA-gggg-hhhh-iiii', 'critical'));
-  assert.ok(decide(report(vulnerabilities), ACCEPTED.paseo).problems.includes('critical GHSA-gggg-hhhh-iiii in cross-spawn'),
+  assert.ok(decide(report(vulnerabilities), ACCEPTED.shared).problems.includes('critical GHSA-gggg-hhhh-iiii in cross-spawn'),
     'a new cross-spawn advisory is not covered by the old ones');
 });
 
@@ -49,7 +57,7 @@ test('an accepted advisory id on another package is not accepted', () => {
 });
 
 test('a runtime that moved past cross-spawn 7.0.6 fails on its stale entries until they are removed', () => {
-  const result = decide(report({}), ACCEPTED.paseo);
+  const result = decide(report({}), ACCEPTED.shared);
   assert.equal(result.ok, false);
   assert.equal(result.problems.length, 3);
   assert.ok(result.problems.every(problem => /no longer matches; remove it/.test(problem)));

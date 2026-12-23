@@ -63,18 +63,18 @@ def dockerfile_arg(name):
 
 class CandidateArchiveTests(unittest.TestCase):
     def test_active_release_archives_match_the_exact_peer_pair(self):
-        self.assertEqual(AGENT_CONNECT['version'], '0.1.28')
-        self.assertEqual(AGENT_CONNECT['sha256'], 'da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0')
-        self.assertEqual(AGENT_CONNECT['sourceCommit'], '5f93b865a63a64bbacbdd9a0401c96575d726111')
-        self.assertEqual(AGENT_CONNECT['releaseURL'], 'https://github.com/WOOWTECH/pi-paseo-plugin/releases/download/v0.1.28/woowtech-pi-paseo-0.1.28.tgz')
+        self.assertEqual(AGENT_CONNECT['version'], '0.1.29')
+        self.assertEqual(AGENT_CONNECT['sha256'], '49ac82a60d8ef0bcd71acb1ca822bcec83e80ac7a34f13e37ae1f0582715adb7')
+        self.assertEqual(AGENT_CONNECT['sourceCommit'], 'd6952702252477412e26e3ab7f3ee6bd8d892b7f')
+        self.assertEqual(AGENT_CONNECT['releaseURL'], 'https://github.com/WOOWTECH/pi-paseo-plugin/releases/download/v0.1.29/woowtech-pi-paseo-0.1.29.tgz')
         self.assertIs(AGENT_CONNECT['published'], True)
         self.assertEqual(AGENT_CONNECT['adapterSha256'], '22d3a604d0c3ddc9305afe07f9f68524bec906fddb16636c08ac2783b4442a6c')
-        self.assertEqual(OMNIGENT['version'], '0.3.43')
-        self.assertEqual(OMNIGENT['sourceCommit'], '90a8fb6f21224bfef494fb4db9111016a9340c82')
-        self.assertEqual(OMNIGENT['sha256'], 'a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420')
-        self.assertEqual(OMNIGENT['releaseURL'], 'https://github.com/WOOWTECH/pi-omnigent-plugin/releases/download/v0.3.43/woowtech-pi-omnigent-plugin-0.3.43.tgz')
+        self.assertEqual(OMNIGENT['version'], '0.3.44')
+        self.assertEqual(OMNIGENT['sourceCommit'], '22fd01dd5ba51f884ed5ed6b56374444231432ab')
+        self.assertEqual(OMNIGENT['sha256'], 'bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091')
+        self.assertEqual(OMNIGENT['releaseURL'], 'https://github.com/WOOWTECH/pi-omnigent-plugin/releases/download/v0.3.44/woowtech-pi-omnigent-plugin-0.3.44.tgz')
         self.assertIs(OMNIGENT['published'], True)
-        self.assertEqual(OMNIGENT['combinedPatchSha256'], '8d55d6824307023eed5ead7fa89080650d3981fae1746378db9a400fab8a9632')
+        self.assertEqual(OMNIGENT['combinedPatchSha256'], '5762db121641d8c686003d57c45a0b31264022d9357f1bcbcf35e0246e7356b6')
 
     def test_semver_prerelease_detection_covers_identifiers_and_build_metadata(self):
         for version in ('1.2.3-rc.3', '1.2.3-rc', '1.2.3-beta.1', '1.2.3-alpha.beta', '1.2.3-0'):
@@ -151,10 +151,10 @@ class AgentConnectPairingTests(unittest.TestCase):
     def test_combined_adapter_pins_exactly_this_agent_connect_and_this_pi_web(self):
         # The two plugin archives still describe themselves as one pair for the plugin's own Pi Web 0.10 setup.
         meta = archive_json(OMNIGENT, 'integrations/pi-web/combined.adapter-meta.json')
-        self.assertEqual(OMNIGENT['sourceCommit'], '90a8fb6f21224bfef494fb4db9111016a9340c82')
-        self.assertEqual(AGENT_CONNECT['sourceCommit'], '5f93b865a63a64bbacbdd9a0401c96575d726111')
-        self.assertEqual(OMNIGENT['version'], '0.3.43')
-        self.assertEqual(AGENT_CONNECT['version'], '0.1.28')
+        self.assertEqual(OMNIGENT['sourceCommit'], '22fd01dd5ba51f884ed5ed6b56374444231432ab')
+        self.assertEqual(AGENT_CONNECT['sourceCommit'], 'd6952702252477412e26e3ab7f3ee6bd8d892b7f')
+        self.assertEqual(OMNIGENT['version'], '0.3.44')
+        self.assertEqual(AGENT_CONNECT['version'], '0.1.29')
         self.assertEqual((meta['paseo']['packageName'], meta['paseo']['packageVersion']), (AGENT_CONNECT['name'], AGENT_CONNECT['version']))
         self.assertEqual(meta['paseo']['adapterPatchSha256'], sha256(archive_member(AGENT_CONNECT, 'host/adapter.patch')))
         self.assertEqual((meta['omnigent']['packageName'], meta['omnigent']['packageVersion']), (OMNIGENT['name'], OMNIGENT['version']))
@@ -230,7 +230,7 @@ class AgentConnectPairingTests(unittest.TestCase):
         package = archive_json(AGENT_CONNECT, 'runtime/better-paseo/package.json')
         build = archive_json(AGENT_CONNECT, 'runtime/better-paseo/builtin-build.json')
         provenance = archive_json(AGENT_CONNECT, 'runtime/better-paseo/provenance.json')
-        self.assertEqual(AGENT_CONNECT['runtimeRevision'], '0.18.1-r1-5c179b2ea977')
+        self.assertEqual(AGENT_CONNECT['runtimeRevision'], '0.18.1-r1-650ff47586d4')
         self.assertEqual(package['version'], expected['version'])
         self.assertEqual(build['version'], expected['version'])
         self.assertEqual(provenance['version'], expected['version'])

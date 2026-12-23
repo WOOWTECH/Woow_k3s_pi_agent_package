@@ -14,17 +14,17 @@ import { pathToFileURL } from 'node:url';
 const CROSS_SPAWN = Object.freeze({
   // cross-spawn < 7.1.1: command and argument quoting when spawning on Windows. This image is
   // Linux-only, where cross-spawn does no quoting and calls child_process.spawn directly.
-  // Paseo 0.18.1 (@getpaseo/server -> @opencode-ai/sdk 1.14.46) and shared runtime 0.1.6 pin
-  // cross-spawn 7.0.6 exactly; even the newest Paseo (0.21.5) and @opencode-ai/sdk (1.19.6)
-  // still do. When a runtime resolves cross-spawn >= 7.1.1, its gate fails on these entries
-  // ("no longer matches"), so remove them from that runtime and no stale exception can linger.
+  // Shared runtime 0.1.6 pins cross-spawn 7.0.6 exactly. When a runtime resolves cross-spawn
+  // >= 7.1.1, its gate fails on these entries ("no longer matches"), so remove them from that
+  // runtime and no stale exception can linger.
   'GHSA-ghv9-86vm-4v8m': { package: 'cross-spawn', reason: 'Windows-only command injection (batch files); Linux image' },
   'GHSA-m6qr-m48x-3xhh': { package: 'cross-spawn', reason: 'Windows-only argument injection (backslashes before a quote); Linux image' },
   'GHSA-w3gc-668g-rf8f': { package: 'cross-spawn', reason: 'Windows-only command injection (non-plain program names); Linux image' },
 });
 // Per runtime, so a runtime that moves past the advisory fails on its own stale entries even
-// while the other runtime still needs them.
-export const ACCEPTED = Object.freeze({ paseo: CROSS_SPAWN, shared: CROSS_SPAWN });
+// while the other runtime still needs them. The Paseo runtime of Agent Connect 0.1.29 (lock
+// 650ff475…) overrides cross-spawn to 7.1.2, so it accepts nothing.
+export const ACCEPTED = Object.freeze({ paseo: Object.freeze({}), shared: CROSS_SPAWN });
 
 const BLOCKING = new Set(['high', 'critical']);
 const id = advisory => String(advisory.url || '').split('/').pop();

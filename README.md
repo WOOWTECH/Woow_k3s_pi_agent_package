@@ -639,6 +639,26 @@ Bundled software keeps its own licence: `@agegr/pi-web`, `@earendil-works/pi-cod
   <sub>Built by <a href="https://github.com/WOOWTECH">WOOWTECH</a> &bull; Powered by k3s</sub>
 </p>
 
+## Agent Connect start feedback and the AI 帳號 store — the same files as HA 0.15.42 and Podman 0.12.0-r15
+
+- **Settings → Agent Connect asks every second while a start runs** (it asked 3 s after each answer), still for at most 120 s, and stops as soon as the start is confirmed. On the timelines measured on pi1 on 2026-12-23 「服務已啟動」 shows about 1.4 s sooner on average.
+- **A failed start says why** in plain Traditional Chinese from the plugin's own error code (for example DAEMON_IDENTITY_UNSAFE), instead of only 「請查看外掛紀錄」. The bridge passes only the code and its time (`errorCode`, `errorAt`) and only the plugin's own codes; a Node or system code becomes RUNTIME_FAILED. An error left from an earlier start no longer ends a new one.
+- **A start the plugin did not schedule** (Agent Connect 0.1.28 with an off left from the 0.11.2 era) is reported at once instead of after 120 s. The image now bundles Agent Connect 0.1.29 and Omnigent 0.3.44, which fix that case in the plugin itself (next section).
+- **AI 帳號:** `store.mjs` is the Podman/Native file (new `linkPolicy`/`containRoot`/`claudeCredentials` options). This image does not pass them, so login, switch and sign-out behave as before.
+- **Pi Web lock (npm audit):** since 2026-12-22 the build's `npm audit --audit-level=high` stopped on 4 newly published highs (es-toolkit GHSA-mc5p-3gj7-h877; parse5 GHSA-wp8c-jm64-5g84 through hast-util-raw and hast-util-from-html). The source patch's package-lock moves three packages within their existing ranges (es-toolkit 1.54.0, hast-util-raw 9.2.2, hast-util-from-html 2.1.0, the last two on parse5 8.1.1); `package.json` is unchanged and the audit reports no high or critical. The lock (`8b3c096d…`) and the rebuilt settings pins in `patches/patch-omnigent-settings.mjs` are the same as HA 0.15.42's; HA's CI builds this exact lock and runs the strict settings patch on it.
+- `app.js`, `bridge.mjs` and `store.mjs` are byte-identical to Podman 0.12.0-r15. Tests: `tests/paseo-settings-page.test.mjs` (fake clock, 8 tests) and `tests/ai-accounts-contain.test.mjs` (7 tests) run in both CI lists; `tests/connect-paseo.test.mjs` is Podman's r15 copy; `tests/paseo-settings-browser.mjs` replays the timelines in Chromium (needs a preinstalled Playwright; not run in CI). Tenants see this only after a new root image, PaaS image and chart reach them.
+
+## Agent Connect 0.1.29 — start no longer hangs, failures carry a code, dictation off; paired with Omnigent 0.3.44
+
+The image pairs [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin/releases/tag/v0.1.29) 0.1.29 (source `d6952702252477412e26e3ab7f3ee6bd8d892b7f`) with [Omnigent plugin](https://github.com/WOOWTECH/pi-omnigent-plugin/releases/tag/v0.3.44) 0.3.44 (source `22fd01dd5ba51f884ed5ed6b56374444231432ab`); official Paseo 0.18.1 runs on runtime `0.18.1-r1-650ff47586d4`. Details: [docs/AGENT_CONNECT_0.1.29_PAIR.md](docs/AGENT_CONNECT_0.1.29_PAIR.md).
+
+- **Stop then start no longer stays on 「啟動中」**, and an old daemon identity file with group bits is repaired to 0600 (it used to refuse with DAEMON_IDENTITY_UNSAFE). The status carries the plugin's `errorCode`, which the settings page shows as a plain reason.
+- **Dictation is off by default**; a value the owner set is kept.
+- **Upgrade (pod restart):** the old pod's daemon ends with the pod; when Agent Connect was on, it starts again on the new runtime by itself, about 16–17 s after the container starts (no `RESTART_REQUIRED` on k3s). A settings page opened before that shows 「已停止」 until it is reloaded; pressing 啟動服務 joins the start. Identity, pairing, workspaces, Tasks and config are kept; an image with 0.1.28 returns to runtime `0.18.1-r1-5c179b2ea977`.
+- **First start after a pod restart no longer fails at random.** The old pod leaves `paseo.pid` on the volume, and a new process could get that PID, so the plugin saw a daemon it does not own (DAEMON_NOT_OWNED / COMMAND_FAILED / DAEMON_UNREACHABLE, about half of the first starts in the 12-23 trial). `pi-web-start.sh` moves that file aside (`pi-paseo-boot-pid.mjs`, renamed, never deleted) before anything starts Paseo, and leaves it alone whenever a Paseo process is running or anything cannot be verified. Trial: 40 of 40 first presses after a restart started the service (median 8.78 s), against 4 of 10 without this step. Images without this step keep the race.
+- **Build audit:** the 0.1.29 runtime lock overrides parse5 8.1.1, hono 4.13.28 and cross-spawn 7.1.2. With 0.1.28 the Paseo runtime audit gate stopped on parse5 GHSA-wp8c-jm64-5g84; now it reports nothing and accepts nothing (the cross-spawn exceptions stay for the shared runtime only).
+- **The two plugins move together.** Omnigent 0.3.44 accepts Agent Connect 0.1.29 and 0.1.28; the image installs both, and a rollback returns both.
+
 ## Pi Web 0.12.0 — the same Pi Web, settings gateway and settings pages as the HA add-on and the Podman image
 
 The image now runs exactly what the Home Assistant add-on and the Podman image run (Podman 0.12.0-r11):
