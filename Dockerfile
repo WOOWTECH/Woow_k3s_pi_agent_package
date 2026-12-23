@@ -122,8 +122,8 @@ RUN apt-get update \
 # the file is absent rather than ship an unrotated ID.
 ARG PI_WEB_VERSION=0.12.0
 ARG PI_WEB_SOURCE_COMMIT=894e1a28dbeeb7b457c7712e495d975fe9927b89
-ARG PI_OMNIGENT_VERSION=0.3.43
-ARG PI_OMNIGENT_SHA256=a6a30b4f1180ab9f4efae91bda63a2d94cda0ee60e2714e8422addef3478e420
+ARG PI_OMNIGENT_VERSION=0.3.44
+ARG PI_OMNIGENT_SHA256=bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091
 # Immutable plugin payload; lifecycle scripts never run during image build. The
 # archive name follows PI_OMNIGENT_VERSION, so a version bump edits one pin here.
 COPY candidate-packages/woowtech-pi-omnigent-plugin-${PI_OMNIGENT_VERSION}.tgz /tmp/omnigent-plugin.tgz
@@ -138,11 +138,11 @@ RUN set -euo pipefail; \
 # Pi Web 0.10 adapter (no longer applied here) still names exactly one Agent
 # Connect version, so the two archives move together (tests/image-paseo.mjs
 # re-checks the pair in the image).
-ARG PI_PASEO_VERSION=0.1.28
-ARG PI_PASEO_SHA256=da94791ed9dad247766b5e2821736726926e78a1e747c0b90df2dbfc207f59e0
+ARG PI_PASEO_VERSION=0.1.29
+ARG PI_PASEO_SHA256=49ac82a60d8ef0bcd71acb1ca822bcec83e80ac7a34f13e37ae1f0582715adb7
 COPY candidate-packages/woowtech-pi-paseo-${PI_PASEO_VERSION}.tgz /tmp/paseo-plugin.tgz
-# npm audit with a short list of advisories accepted with a reason (Windows-only cross-spawn
-# quoting; this image is Linux-only). Any other high or critical advisory still fails the build.
+# npm audit through the gate: the Paseo runtime of Agent Connect 0.1.29 accepts no advisory (its
+# lock overrides cross-spawn to 7.1.2); any high or critical advisory fails the build.
 COPY patches/npm-audit-gate.mjs /opt/patches/npm-audit-gate.mjs
 RUN set -euo pipefail; \
     echo "${PI_PASEO_SHA256}  /tmp/paseo-plugin.tgz" | sha256sum -c -; \

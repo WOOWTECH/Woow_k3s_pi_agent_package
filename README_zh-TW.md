@@ -612,10 +612,20 @@ EOF
 
 - **設定 → Agent Connect 啟動中每秒查一次狀態**（原本每次回應後再等 3 秒），最長仍是 120 秒，確認啟動後立刻停止查詢。照 2026-12-23 在 pi1 實測的時間線，「服務已啟動」平均早約 1.4 秒出現。
 - **啟動失敗時說明原因**：依外掛自己的錯誤代碼用白話說明（例如 DAEMON_IDENTITY_UNSAFE），不再只寫「請查看外掛紀錄」。bridge 只傳出代碼與時間（`errorCode`、`errorAt`），而且只放行外掛自己的代碼；Node 或系統代碼一律顯示為 RUNTIME_FAILED。上一次啟動留下的錯誤不會讓這次啟動提早結束。
-- **外掛沒有排程啟動時**（例如 Agent Connect 0.1.28 遇到 0.11.2 時代留下的停止紀錄）立即說明，不再等 120 秒。內建外掛不變（Agent Connect 0.1.28、Omnigent 0.3.43）。
+- **外掛沒有排程啟動時**（例如 Agent Connect 0.1.28 遇到 0.11.2 時代留下的停止紀錄）立即說明，不再等 120 秒。映像現在內建 Agent Connect 0.1.29 與 Omnigent 0.3.44，外掛本身也修好了這種情況（見下一節）。
 - **AI 帳號**：`store.mjs` 換成 Podman／原生版的同一份檔案（多了 `linkPolicy`／`containRoot`／`claudeCredentials` 選項）。本映像不傳這些選項，登入、切換、登出的行為不變。
 - **Pi Web lock（npm audit）**：建置時的 `npm audit --audit-level=high` 從 2026-12-22 起擋下 4 個新公布的 high（es-toolkit GHSA-mc5p-3gj7-h877；parse5 GHSA-wp8c-jm64-5g84，經 hast-util-raw／hast-util-from-html）。原始碼 patch 的 package-lock 只在原本的版本範圍內更新三個套件（es-toolkit 1.54.0、hast-util-raw 9.2.2、hast-util-from-html 2.1.0，後兩者改用 parse5 8.1.1），`package.json` 不變；現在 0 個 high／critical。lock（`8b3c096d…`）與 `patches/patch-omnigent-settings.mjs` 重建後的 pin 都與 HA 0.15.42 相同；HA 的 CI 用這份 lock 建置並跑嚴格的設定頁 patch。
 - `app.js`、`bridge.mjs`、`store.mjs` 與 Podman 0.12.0-r15 位元組相同。測試：`tests/paseo-settings-page.test.mjs`（假時鐘，8 項）與 `tests/ai-accounts-contain.test.mjs`（7 項）加進兩份 CI 清單；`tests/connect-paseo.test.mjs` 換成 Podman r15 的版本；`tests/paseo-settings-browser.mjs` 用 Chromium 重播時間線（需要預先裝好的 Playwright，不進 CI）。租戶要等新的根映像、PaaS 映像與 chart 上線後才會看到。
+
+## Agent Connect 0.1.29 — 啟動不再卡住、失敗帶代碼、語音聽寫預設關；配對 Omnigent 0.3.44
+
+映像把 [Agent Connect](https://github.com/WOOWTECH/pi-paseo-plugin/releases/tag/v0.1.29) 0.1.29（source `d6952702252477412e26e3ab7f3ee6bd8d892b7f`）和 [Omnigent 插件](https://github.com/WOOWTECH/pi-omnigent-plugin/releases/tag/v0.3.44) 0.3.44（source `22fd01dd5ba51f884ed5ed6b56374444231432ab`）配成一對；官方 Paseo 0.18.1 改跑 runtime `0.18.1-r1-650ff47586d4`。細節見 [docs/AGENT_CONNECT_0.1.29_PAIR.md](docs/AGENT_CONNECT_0.1.29_PAIR.md)。
+
+- **先停止再啟動不會再停在「啟動中」**；舊版留下、多了群組權限的 daemon 身分檔會修正成 0600（以前會以 DAEMON_IDENTITY_UNSAFE 拒絕）。狀態帶外掛的 `errorCode`，設定頁用白話顯示原因。
+- **語音聽寫預設關閉**；使用者自己設過的值保留。
+- **升級：** 還在執行的 0.1.28 daemon 會繼續服務並回報一次 `RESTART_REQUIRED`，停止再啟動後換到新 runtime。身分、配對、工作區、Tasks 與設定都保留；退回含 0.1.28 的映像會回到 runtime `0.18.1-r1-5c179b2ea977`。
+- **建置稽核：** 0.1.29 的 runtime lock 固定 parse5 8.1.1、hono 4.13.28、cross-spawn 7.1.2。用 0.1.28 時 Paseo runtime 的稽核閘會擋下 parse5 GHSA-wp8c-jm64-5g84；現在報告是空的，也不再接受任何例外（cross-spawn 的例外只留給共用 runtime）。
+- **兩個插件一起換。** Omnigent 0.3.44 接受 Agent Connect 0.1.29 與 0.1.28；映像同時安裝兩者，退回時也一起退回。
 
 ## Pi Web 0.12.0 — 與 HA 外掛、Podman 映像相同的 Pi Web、設定頁閘道與設定頁
 
