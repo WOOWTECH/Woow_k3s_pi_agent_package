@@ -42,8 +42,9 @@ After the image update (on k3s that is a pod restart):
 
 - The old pod's daemon ends with the pod, so there is no `RESTART_REQUIRED` here (that applies where a daemon
   outlives a plugin update, such as Native). When Agent Connect was on, the launcher starts it again on the new
-  revision by itself; pressing 啟動服務 meanwhile joins that start. Daemon identity, pairing, workspaces, Tasks
-  and config are kept.
+  revision by itself (in the 2026-12-23 trial about 16–17 s after the container started). A settings page opened
+  before that shows 「已停止」 until it is reloaded, because the page only polls while it starts something itself;
+  pressing 啟動服務 meanwhile joins that start. Daemon identity, pairing, workspaces, Tasks and config are kept.
 - Rolling back to an image with 0.1.28 returns to runtime `0.18.1-r1-5c179b2ea977`.
 
 Pod restart and the PID file: the daemon that died with the old pod leaves `pi-paseo/daemon/paseo.pid` on the
@@ -58,3 +59,10 @@ the transition lock held by someone else, or any process of this user running Pa
 is RWO with a Recreate strategy and a restarted container has a new PID namespace, so nothing of the old pod can
 still own the file at that point. An image without this step (the current main image, or a rollback to it) still
 has the race; pressing 啟動服務 again after a few seconds then starts it.
+
+Trial (GitHub-only branch `trial/agent-connect-0129-bootpid-20261223`, amd64 candidate
+`sha256:c3facd327f936115e002df2be5da81921463292987012b9ff0dca598617e1f2c`, runs 51324092852 and 51327248154):
+containers restarted on one volume with a real Chromium press of 啟動服務 right after each restart. With this step
+40 of 40 first presses started the service (median 8.78 s, at most 14.73 s); the same runs with the first 0.1.29
+candidate without it started 4 of 10 (DAEMON_NOT_OWNED, DAEMON_UNREACHABLE, DAEMON_IDENTITY_UNVERIFIABLE; the retry
+took 15.3–19.7 s). Daemon identity files kept the same hashes through every restart, upgrade and rollback.
