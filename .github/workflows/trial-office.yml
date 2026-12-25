@@ -4,12 +4,10 @@
 # --network none. Read-only towards every registry.
 name: trial-office
 on:
-  workflow_dispatch:
-    inputs:
-      images:
-        description: "space-separated label=image@sha256:... pairs"
-        required: true
-        type: string
+  # workflow_dispatch needs the file on the default branch; this branch-only file runs on its own push.
+  push:
+    branches: [trial/paas-slim-no-video-tools-20261225]
+    paths: ['.github/workflows/trial-office.yml']
 permissions:
   contents: read
 jobs:
@@ -20,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build throwaway layer and check
         env:
-          IMAGES: ${{ inputs.images }}
+          IMAGES: "trial-slim=ghcr.io/woowtech/woow-k3s-pi-agent@sha256:8511d46c498c3f2a5fe98ab70f4f43c44cd664f34588df8ddecf4038b196fc41 main-e05162e=ghcr.io/woowtech/woow-k3s-pi-agent:main@sha256:54304f46a03bcfc94eccce6f46341aa40eeffcf0630607432edd110cb7a99a50"
         run: |
           set -euo pipefail
           for pair in $IMAGES; do
