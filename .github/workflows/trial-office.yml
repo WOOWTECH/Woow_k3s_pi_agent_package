@@ -1,0 +1,38 @@
+# TRIAL BRANCH ONLY (GitHub-only, never merged): office/PDF tools on a candidate
+# root image plus the public Debian office packages a downstream layer installs.
+# Builds a throwaway local layer (never pushed), runs the check as uid 1000 with
+# --network none. Read-only towards every registry.
+name: trial-office
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "space-separated label=image@sha256:... pairs"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  office:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build throwaway layer and check
+        env:
+          IMAGES: ${{ inputs.images }}
+        run: |
+          set -euo pipefail
+          for pair in $IMAGES; do
+            label=${pair%%=*}; image=${pair#*=}
+            [[ $image =~ ^ghcr\.io/woowtech/woow-k3s-pi-agent(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] || { echo "refused: $image"; exit 1; }
+            ctx=$(mktemp -d); cp .github/trial-office/office_check.py "$ctx/"
+            cat > "$ctx/Dockerfile" <<DOCKER
+          FROM $image
+          RUN apt-get update && apt-get install -y --no-install-recommends python-is-python3 python3-docx python3-openpyxl python3-pypdf python3-reportlab poppler-utils fonts-wqy-microhei bzip2 && rm -rf /var/lib/apt/lists/*
+          COPY office_check.py /opt/office_check.py
+          DOCKER
+            docker build -q -t "trial-office-$label" "$ctx" >/dev/null
+            docker run --rm --network none -u 1000:1000 -e HOME=/tmp --entrypoint python3 "trial-office-$label" /opt/office_check.py | sed "s/^/$label /"
+            docker image rm -f "trial-office-$label" "$image" >/dev/null; rm -rf "$ctx"
+          done
