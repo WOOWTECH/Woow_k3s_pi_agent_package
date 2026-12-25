@@ -1,7 +1,7 @@
 {
   "afterSha256": "68f4c2a3c0a3aa75436a15828e325bd279995435d83931d93b12516cca303962",
   "beforeSha256": "2a80d492f6f844a8da0e7dbb3e8aaec396a2bbd525f6d042ddc3cf2eed6bccc6",
-  "canonicalPublicationSha256": "93ac8618fe64329872681f1eb6a94146c249e101458ed8e8af72dc0bca19abd8",
+  "canonicalPublicationSha256": "e66744207f7b62006746b33335e26177498faaf78a794466e27eb78cde497c65",
   "coreVersion": "0.16.0",
   "pluginArchiveSha256": "bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091",
   "pluginFiles": {

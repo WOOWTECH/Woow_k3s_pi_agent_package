@@ -341,14 +341,30 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 #   python3/venv/pip, ffmpeg, fonts-noto-* , chromium .so set, rclone —
 #     the video pipeline. fonts-noto-cjk is not optional: nothing else in
 #     Debian covers CJK glyphs for libass subtitle burn.
-RUN apt-get update \
+#
+# VIDEO_TOOLS=0 builds the same image without the video toolchain: no ffmpeg,
+# no colour-emoji font, no Chromium shared-library set and no rclone. The PaaS
+# edition sets videoPipeline false, so none of them ever runs there. Kept in
+# both builds: python3/venv/pip, and fonts-noto-cjk + fontconfig, because
+# office/PDF tools need CJK glyphs too. Default 1: the internal k3s machines
+# (charts/pi-agent, videoPipeline.enabled true) keep the full image. Same switch
+# as the Podman image's VIDEO_TOOLS. The value is recorded in the image as
+# PI_VIDEO_TOOLS_BUILT and as the label io.woowtech.pi-agent.video-tools, and
+# pi-web-start.sh never starts the video bootstrap on a VIDEO_TOOLS=0 image.
+ARG VIDEO_TOOLS=1
+RUN case "${VIDEO_TOOLS}" in 0|1) ;; *) echo "VIDEO_TOOLS must be 0 or 1, got '${VIDEO_TOOLS}'" >&2; exit 1 ;; esac \
+    && VIDEO_PACKAGES="" \
+    && if [ "${VIDEO_TOOLS}" = "1" ]; then \
+         VIDEO_PACKAGES="ffmpeg fonts-noto-color-emoji libnss3 libatk-bridge2.0-0 libcups2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libatspi2.0-0"; \
+       else \
+         echo "VIDEO_TOOLS=0: skipping ffmpeg, the colour-emoji font, the Chromium libraries and rclone"; \
+       fi \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
        ca-certificates curl git gnupg jq openssh-client tini tmux procps less vim-tiny tar gzip util-linux \
        python3 python3-venv python3-pip \
-       ffmpeg \
-       fonts-noto-cjk fonts-noto-color-emoji fontconfig \
-       libnss3 libatk-bridge2.0-0 libcups2 libxcomposite1 libxdamage1 \
-       libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libatspi2.0-0 \
+       fonts-noto-cjk fontconfig \
+       ${VIDEO_PACKAGES} \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
        | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
@@ -356,9 +372,11 @@ RUN apt-get update \
        > /etc/apt/sources.list.d/nodesource.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends nodejs \
-    && ARCH="$(dpkg --print-architecture)" \
-    && curl -fsSL "https://downloads.rclone.org/rclone-current-linux-${ARCH}.deb" -o /tmp/rclone.deb \
-    && dpkg -i /tmp/rclone.deb \
+    && if [ "${VIDEO_TOOLS}" = "1" ]; then \
+         ARCH="$(dpkg --print-architecture)" \
+         && curl -fsSL "https://downloads.rclone.org/rclone-current-linux-${ARCH}.deb" -o /tmp/rclone.deb \
+         && dpkg -i /tmp/rclone.deb; \
+       fi \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
@@ -462,6 +480,7 @@ COPY tests/image-cli-sharing.mjs /opt/woow/tests/image-cli-sharing.mjs
 COPY tests/image-shared-sync-boundary.mjs /opt/woow/tests/image-shared-sync-boundary.mjs
 COPY tests/image-shared-mcp-adapter.mjs /opt/woow/tests/image-shared-mcp-adapter.mjs
 COPY tests/image-gateway-smoke.mjs /opt/woow/tests/image-gateway-smoke.mjs
+COPY tests/image-video-tools.mjs /opt/woow/tests/image-video-tools.mjs
 
 RUN chmod +x /usr/local/bin/pi \
              /usr/local/bin/pi-omnigent \
@@ -478,6 +497,7 @@ RUN chmod +x /usr/local/bin/pi \
     && tmux -V \
     && node /opt/woow/tests/image-startup.mjs \
     && node /opt/woow/tests/image-paseo.mjs \
+    && PI_VIDEO_TOOLS_BUILT="${VIDEO_TOOLS}" node /opt/woow/tests/image-video-tools.mjs \
     # Cross-stage ABI assertion: stage 1 compiled pty.node against ITS nodejs,
     # and this is the first moment the module is asked to load under the
     # nodejs that will actually run it.
@@ -490,7 +510,8 @@ ARG PI_WEB_VERSION=0.12.0
 
 ENV PI_AGENT_IMAGE_VERSION=${BUILD_VERSION} \
     PI_WEB_VERSION=${PI_WEB_VERSION} \
-    TTYD_VERSION=${TTYD_VERSION}
+    TTYD_VERSION=${TTYD_VERSION} \
+    PI_VIDEO_TOOLS_BUILT=${VIDEO_TOOLS}
 
 # SHELL is what pi-web 0.9.0's browser terminal spawns:
 #     process.env.SHELL || "/bin/sh"   with argv ["-l"]
@@ -507,7 +528,8 @@ LABEL org.opencontainers.image.title="Woow k3s Pi Agent" \
       org.opencontainers.image.source="https://github.com/WOOWTECH/Woow_k3s_pi_agent_package" \
       org.opencontainers.image.version="${BUILD_VERSION}" \
       org.opencontainers.image.revision="${BUILD_REF}" \
-      org.opencontainers.image.created="${BUILD_DATE}"
+      org.opencontainers.image.created="${BUILD_DATE}" \
+      io.woowtech.pi-agent.video-tools="${VIDEO_TOOLS}"
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/usr/local/bin/pi-web-start.sh"]

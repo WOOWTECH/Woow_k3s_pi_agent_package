@@ -8,6 +8,10 @@ import sys
 
 REPOSITORY = 'WOOWTECH/Woow_k3s_pi_agent_package'
 IMAGE = 'ghcr.io/woowtech/woow-k3s-pi-agent'
+# full: the default image. slim: built with VIDEO_TOOLS=0 (the PaaS base); its
+# candidate tag starts with "slim-" so a slim and a full build of one revision
+# never share a tag, and image-publication.py publishes it only as *-slim aliases.
+VARIANTS = {'full': '', 'slim': 'slim-'}
 
 
 def candidate(env):
@@ -19,9 +23,14 @@ def candidate(env):
     ref = env['GITHUB_REF']
     assert ref == 'refs/heads/main' or re.fullmatch(r'refs/tags/v\d+\.\d+\.\d+', ref)
     assert env['GITHUB_EVENT_NAME'] in ('push', 'workflow_dispatch')
+    variant = env.get('IMAGE_VARIANT', 'full')
+    assert variant in VARIANTS
+    # Only a manual dispatch builds slim; push and tag builds stay the full image.
+    assert variant == 'full' or env['GITHUB_EVENT_NAME'] == 'workflow_dispatch'
     return dict(schema=1, repository=REPOSITORY, image=IMAGE, revision=revision,
                 run_id=int(run), run_attempt=int(attempt), ref=ref,
-                tag=f'sha-{revision}-{run}-{attempt}', event=env['GITHUB_EVENT_NAME'])
+                tag=f'{VARIANTS[variant]}sha-{revision}-{run}-{attempt}', event=env['GITHUB_EVENT_NAME'],
+                variant=variant)
 
 
 if __name__ == '__main__':

@@ -20,12 +20,18 @@ on:
         description: "Also build linux/arm64 (~30 min extra under QEMU)"
         type: boolean
         default: false
+      variant:
+        description: "full = default image; slim = VIDEO_TOOLS=0 (no ffmpeg/Chromium libs/rclone; the PaaS base, published as main-slim/latest-slim)"
+        type: choice
+        options: [full, slim]
+        default: full
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # One group per ref and variant: a slim dispatch must not cancel the full main build.
+  group: build-${{ github.ref }}-${{ inputs.variant || 'full' }}
   cancel-in-progress: true
 
 env:
@@ -60,6 +66,19 @@ jobs:
             echo "scope=pi-agent-amd64" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Decide variant
+        id: variant
+        env:
+          # Push and tag builds are always the full image; only a dispatch picks slim.
+          VARIANT: ${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'full' }}
+        run: |
+          case "$VARIANT" in
+            full) echo "video_tools=1" >> "$GITHUB_OUTPUT"; echo "scope_suffix=" >> "$GITHUB_OUTPUT" ;;
+            slim) echo "video_tools=0" >> "$GITHUB_OUTPUT"; echo "scope_suffix=-slim" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::unknown variant '$VARIANT'"; exit 1 ;;
+          esac
+          echo "name=$VARIANT" >> "$GITHUB_OUTPUT"
+
       - name: Verify startup contracts
         run: |
           bash tests/test-profile-posix.sh
@@ -86,6 +105,8 @@ jobs:
 
       - name: Name immutable candidate
         id: candidate
+        env:
+          IMAGE_VARIANT: ${{ steps.variant.outputs.name }}
         run: python3 scripts/image-candidate.py prepare
 
       - name: Build and push candidate only
@@ -104,18 +125,23 @@ jobs:
           build-args: |
             BUILD_VERSION=${{ github.ref_name }}
             BUILD_REF=${{ github.sha }}
+            VIDEO_TOOLS=${{ steps.variant.outputs.video_tools }}
           # A normal amd64-only main build must not evict the expensive ARM
           # cache from a tagged multiarch build. Read legacy cache once for the
           # migration and publish each workload into its own stable scope.
+          # The slim variant writes its own scope and reads the full one too: the
+          # builder stage and every layer above the apt layer are the same work.
           cache-from: |
+            type=gha,scope=${{ steps.platforms.outputs.scope }}${{ steps.variant.outputs.scope_suffix }}
             type=gha,scope=${{ steps.platforms.outputs.scope }}
             type=gha,scope=buildkit
             type=gha,scope=pi-agent-amd64
-          cache-to: type=gha,scope=${{ steps.platforms.outputs.scope }},mode=max
+          cache-to: type=gha,scope=${{ steps.platforms.outputs.scope }}${{ steps.variant.outputs.scope_suffix }},mode=max
           provenance: false
 
       - name: Record exact candidate
         env:
+          IMAGE_VARIANT: ${{ steps.variant.outputs.name }}
           CANDIDATE_DIGEST: ${{ steps.build.outputs.digest }}
           CANDIDATE_PLATFORMS: ${{ steps.platforms.outputs.value }}
         run: python3 scripts/image-candidate.py record

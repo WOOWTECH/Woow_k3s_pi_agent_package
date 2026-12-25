@@ -18,8 +18,8 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PINS_SHA = 'f6a91fca367a14f32cbf73a7e66e6ca6bd60bdc3238bf5b7a746b397c9d29776'
-PUBLICATION_SHA = '93ac8618fe64329872681f1eb6a94146c249e101458ed8e8af72dc0bca19abd8'
+PINS_SHA = 'edcb6c01728c68868aaba1c4df49ae2b49f19f19f3a53ee3707c5aea277c799d'
+PUBLICATION_SHA = 'e66744207f7b62006746b33335e26177498faaf78a794466e27eb78cde497c65'
 ARCHIVE_SHA = 'bcad5ea3d032240f943c1b55266c3e0c110785efe61b1ac11757f5e442bb7091'
 NEGATIVES = {'source-drift', 'shared-source-inode', 'console-script-drift', 'unchecked-pyc'}
 AFTER = '68f4c2a3c0a3aa75436a15828e325bd279995435d83931d93b12516cca303962'

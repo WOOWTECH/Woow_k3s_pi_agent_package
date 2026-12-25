@@ -26,7 +26,8 @@ def digest(value):
 class Registry:
     def __init__(self):
         self.config = encoded({'architecture': 'amd64', 'os': 'linux',
-                               'config': {'Labels': {'org.opencontainers.image.revision': SHA}}})
+                               'config': {'Labels': {'org.opencontainers.image.revision': SHA,
+                                                     'io.woowtech.pi-agent.video-tools': '1'}}})
         self.raw = encoded({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.manifest.v1+json',
                             'config': {'digest': digest(self.config)}, 'layers': []})
         self.digest = digest(self.raw)
@@ -68,7 +69,7 @@ class GitHub:
                               platforms=['linux/amd64'], root_version='0.3.8')
         registry.manifests[self.candidate['tag']] = registry.raw
         self.acceptance = dict(candidate=copy.deepcopy(self.candidate), passed=True,
-                               checks=['startup:linux/amd64', 'shared-sync-extension-boundary:linux/amd64', 'shared-mcp-cold-warm:linux/amd64', 'first-home-desktop', 'first-home-mobile', 'restart-persistence'])
+                               checks=['startup:linux/amd64', 'shared-sync-extension-boundary:linux/amd64', 'shared-mcp-cold-warm:linux/amd64', 'video-tools:linux/amd64', 'first-home-desktop', 'first-home-mobile', 'restart-persistence'])
 
     def run(self, run_id):
         assert run_id == 123
@@ -91,8 +92,9 @@ class GitHub:
 
 
 def stable_fixture(github, registry):
+    video_tools = json.loads(registry.config)['config']['Labels']['io.woowtech.pi-agent.video-tools']
     arm = encoded({'architecture':'arm64', 'os':'linux',
-                   'config':{'Labels':{'org.opencontainers.image.revision':SHA}}})
+                   'config':{'Labels':{'org.opencontainers.image.revision':SHA, 'io.woowtech.pi-agent.video-tools':video_tools}}})
     registry.configs[digest(arm)] = arm
     manifest = encoded({'schemaVersion':2, 'mediaType':'application/vnd.oci.image.manifest.v1+json',
                         'config':{'digest':digest(arm)}, 'layers':[]})
@@ -105,7 +107,23 @@ def stable_fixture(github, registry):
     github.candidate.update(digest=registry.digest, ref='refs/tags/v0.3.8', platforms=['linux/amd64','linux/arm64'])
     github.run_record['head_branch'] = 'v0.3.8'
     github.acceptance['candidate'] = copy.deepcopy(github.candidate)
-    github.acceptance['checks'].extend(['startup:linux/arm64', 'shared-sync-extension-boundary:linux/arm64', 'shared-mcp-cold-warm:linux/arm64'])
+    github.acceptance['checks'].extend(['startup:linux/arm64', 'shared-sync-extension-boundary:linux/arm64', 'shared-mcp-cold-warm:linux/arm64', 'video-tools:linux/arm64'])
+
+
+def slim_fixture(github, registry, video_tools='0'):
+    """The same main candidate built by a manual dispatch with VIDEO_TOOLS=0."""
+    registry.config = encoded({'architecture': 'amd64', 'os': 'linux',
+                               'config': {'Labels': {'org.opencontainers.image.revision': SHA,
+                                                     'io.woowtech.pi-agent.video-tools': video_tools}}})
+    registry.configs = {digest(registry.config): registry.config}
+    registry.raw = encoded({'schemaVersion': 2, 'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+                            'config': {'digest': digest(registry.config)}, 'layers': []})
+    registry.digest = digest(registry.raw)
+    registry.manifests = {registry.digest: registry.raw}
+    github.run_record['event'] = 'workflow_dispatch'
+    github.candidate.update(event='workflow_dispatch', variant='slim', tag=f'slim-sha-{SHA}-123-1', digest=registry.digest)
+    registry.manifests[github.candidate['tag']] = registry.raw
+    github.acceptance['candidate'] = copy.deepcopy(github.candidate)
 
 
 class PublicationGate(unittest.TestCase):
@@ -230,6 +248,54 @@ class PublicationGate(unittest.TestCase):
         self.github.candidate['root_version'] = '0.3.7'
         self.github.acceptance['candidate'] = copy.deepcopy(self.github.candidate)
         self.rejected('chart version')
+
+    def test_video_tools_acceptance_required_for_every_platform(self):
+        self.github.acceptance['checks'].remove('video-tools:linux/amd64'); self.rejected('checks')
+        self.setUp()
+        stable_fixture(self.github, self.registry)
+        self.github.acceptance['checks'].remove('video-tools:linux/arm64'); self.rejected('checks')
+
+    def test_full_candidate_must_be_a_full_build(self):
+        slim_fixture(self.github, self.registry, video_tools='0')
+        self.github.candidate.update(variant='full', tag=f'sha-{SHA}-123-1')
+        self.registry.manifests[self.github.candidate['tag']] = self.registry.raw
+        self.github.acceptance['candidate'] = copy.deepcopy(self.github.candidate)
+        self.rejected('video-tools build differs')
+
+    def test_slim_publishes_only_slim_aliases(self):
+        slim_fixture(self.github, self.registry)
+        result = self.promote()
+        self.assertEqual(self.registry.writes, ['main-slim', 'latest-slim'])
+        self.assertEqual(result['tags'], ['main-slim', 'latest-slim'])
+        self.assertNotIn('main', self.registry.manifests)
+        self.assertNotIn('latest', self.registry.manifests)
+
+    def test_slim_candidate_must_be_a_slim_build_from_a_manual_run(self):
+        slim_fixture(self.github, self.registry, video_tools='1'); self.rejected('video-tools build differs')
+        self.setUp(); slim_fixture(self.github, self.registry)
+        self.github.run_record['event'] = 'push'
+        self.github.candidate['event'] = 'push'
+        self.github.acceptance['candidate'] = copy.deepcopy(self.github.candidate)
+        self.rejected('manual build')
+        self.setUp(); slim_fixture(self.github, self.registry)
+        self.github.candidate['tag'] = f'sha-{SHA}-123-1'
+        self.registry.manifests[self.github.candidate['tag']] = self.registry.raw
+        self.github.acceptance['candidate'] = copy.deepcopy(self.github.candidate)
+        self.rejected('candidate tag')
+        self.setUp(); slim_fixture(self.github, self.registry)
+        self.github.candidate['variant'] = 'tiny'
+        self.github.acceptance['candidate'] = copy.deepcopy(self.github.candidate)
+        self.rejected('unknown image variant')
+
+    def test_slim_stable_release_uses_suffixed_tags_and_never_replaces_them(self):
+        slim_fixture(self.github, self.registry)
+        stable_fixture(self.github, self.registry)
+        result = self.promote()
+        self.assertEqual(result['tags'], ['0.3.8-slim', '0.3-slim', '0-slim', 'main-slim', 'latest-slim'])
+        self.assertFalse({'0.3.8', '0.3', '0', 'main', 'latest'} & set(self.registry.manifests))
+        self.setUp(); slim_fixture(self.github, self.registry); stable_fixture(self.github, self.registry)
+        self.registry.manifests['0.3.8-slim'] = encoded({'mediaType': 'other'})
+        self.rejected('stable version already exists')
 
     def test_rerun_cannot_reuse_previous_attempt_receipt(self):
         self.github.run_record['run_attempt'] = 2

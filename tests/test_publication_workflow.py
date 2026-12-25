@@ -32,6 +32,22 @@ class PublicationWorkflow(unittest.TestCase):
         self.assertEqual(pushes[0]['with']['tags'], '${{ steps.candidate.outputs.tag }}',
                          'main/latest/semver tags must not be emitted by the pre-QA build step')
 
+    def test_slim_variant_is_a_manual_choice_with_its_own_build_arg_cache_and_group(self):
+        workflow = yaml.load((ROOT / '.github/workflows/build.yml').read_text(), Loader=yaml.BaseLoader)
+        variant = workflow['on']['workflow_dispatch']['inputs']['variant']
+        self.assertEqual((variant['type'], variant['default'], variant['options']), ('choice', 'full', ['full', 'slim']))
+        self.assertIn("inputs.variant || 'full'", workflow['concurrency']['group'])
+        steps = workflow['jobs']['image']['steps']
+        decide = next(s for s in steps if s.get('id') == 'variant')
+        self.assertEqual(decide['env']['VARIANT'], "${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'full' }}")
+        self.assertNotIn('${{', decide['run'], 'dispatch text must not be interpolated as shell code')
+        for name in ('Name immutable candidate', 'Record exact candidate'):
+            step = next(s for s in steps if s.get('name') == name)
+            self.assertEqual(step['env']['IMAGE_VARIANT'], '${{ steps.variant.outputs.name }}')
+        build = next(s for s in steps if s.get('uses', '').startswith('docker/build-push-action@'))
+        self.assertIn('VIDEO_TOOLS=${{ steps.variant.outputs.video_tools }}', build['with']['build-args'])
+        self.assertIn('${{ steps.variant.outputs.scope_suffix }},mode=max', build['with']['cache-to'])
+
     def test_image_acceptance_is_bounded_and_cannot_write_packages(self):
         workflow = yaml.load((ROOT / '.github/workflows/build.yml').read_text(), Loader=yaml.BaseLoader)
         qa = workflow['jobs']['acceptance']

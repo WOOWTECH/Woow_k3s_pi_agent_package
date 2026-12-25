@@ -15,6 +15,7 @@ on:
       - 'tests/image-paseo.mjs'
       - 'tests/image-startup.mjs'
       - 'tests/image-gateway-smoke.mjs'
+      - 'tests/image-video-tools.mjs'
       - 'tests/fixtures/**'
       - 'patches/**'
       - 'candidate-packages/**'
@@ -39,6 +40,7 @@ on:
       - 'tests/image-paseo.mjs'
       - 'tests/image-startup.mjs'
       - 'tests/image-gateway-smoke.mjs'
+      - 'tests/image-video-tools.mjs'
       - 'tests/fixtures/**'
       - 'patches/**'
       - 'candidate-packages/**'
@@ -72,6 +74,7 @@ jobs:
           node --check tests/image-paseo.mjs
           node --check tests/image-startup.mjs
           node --check tests/image-gateway-smoke.mjs
+          node --check tests/image-video-tools.mjs
           node --check tests/image-managed-maintenance.mjs
           bash -n scripts/accept-image.sh
           python3 -m py_compile scripts/image-candidate.py scripts/image-publication.py tests/image-browser.py scripts/image-maintenance-gate.py tests/image-managed-maintenance-check.py tests/test_image_maintenance_gate.py
