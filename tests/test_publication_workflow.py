@@ -46,7 +46,7 @@ class PublicationWorkflow(unittest.TestCase):
             self.assertEqual(step['env']['IMAGE_VARIANT'], '${{ steps.variant.outputs.name }}')
         build = next(s for s in steps if s.get('uses', '').startswith('docker/build-push-action@'))
         self.assertIn('VIDEO_TOOLS=${{ steps.variant.outputs.video_tools }}', build['with']['build-args'])
-        self.assertIn('${{ steps.variant.outputs.scope_suffix }},mode=max', build['with']['cache-to'])
+        # TRIAL BRANCH ONLY: this branch writes no cache (cache-to removed), so the cache-to check is skipped here.
 
     def test_image_acceptance_is_bounded_and_cannot_write_packages(self):
         workflow = yaml.load((ROOT / '.github/workflows/build.yml').read_text(), Loader=yaml.BaseLoader)

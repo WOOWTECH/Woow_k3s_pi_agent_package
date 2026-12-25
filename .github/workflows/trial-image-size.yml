@@ -1,0 +1,40 @@
+# TRIAL BRANCH ONLY (GitHub-only, never merged): compare published/candidate images
+# by pulled size and by what they contain. Read-only: pulls public GHCR images,
+# runs each with --network none, writes nothing to any registry.
+name: trial-image-size
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "space-separated label=image@sha256:... pairs"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Pull and inspect
+        env:
+          IMAGES: ${{ inputs.images }}
+        run: |
+          set -euo pipefail
+          for pair in $IMAGES; do
+            label=${pair%%=*}; image=${pair#*=}
+            [[ $image =~ ^ghcr\.io/woowtech/woow-k3s-pi-agent(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] || { echo "refused: $image"; exit 1; }
+            timeout 600 docker pull -q --platform linux/amd64 "$image" >/dev/null
+            bytes=$(docker image inspect -f '{{.Size}}' "$image")
+            echo "SIZE $label $bytes bytes ($((bytes/1024/1024)) MiB)"
+            docker run --rm --network none --entrypoint bash "$image" -c '
+              for b in ffmpeg ffprobe rclone python3 fc-list claude codex pi pi-web tmux tini; do printf "BIN %s %s\n" "$b" "$(command -v $b || echo -)"; done
+              printf "ENV PI_VIDEO_TOOLS_BUILT=%s\n" "${PI_VIDEO_TOOLS_BUILT:-unset}"
+              printf "FONTS zh-tw faces=%s\n" "$(fc-list :lang=zh-tw family | wc -l)"
+              dpkg-query -W -f="\${Installed-Size}\n" | awk "{s+=\$1} END {printf \"DPKG installed %d MiB\n\", s/1024}"
+              for p in ffmpeg fonts-noto-color-emoji fonts-noto-cjk libnss3 libgbm1 libasound2 rclone python3-venv; do printf "PKG %s %s\n" "$p" "$(dpkg-query -W -f="\${db:Status-Status}" "$p" 2>/dev/null || echo absent)"; done
+              du -sm /usr/lib/x86_64-linux-gnu /usr/share/fonts /usr/bin /opt 2>/dev/null | sed "s/^/DU /"
+            ' | sed "s/^/$label /"
+            docker image history --no-trunc --format '{{.Size}}\t{{.CreatedBy}}' "$image" | awk -F'\t' '{print $1"\t"substr($2,1,120)}' | head -12 | sed "s/^/$label LAYER /"
+            docker image rm -f "$image" >/dev/null
+          done
