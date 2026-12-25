@@ -23,7 +23,7 @@ assert zh in pypdf.PdfReader(p).pages[0].extract_text()
 out = subprocess.run(["pdftotext", p, "-"], check=True, capture_output=True, text=True).stdout
 assert zh in out, out
 fonts = subprocess.run(["pdffonts", p], check=True, capture_output=True, text=True).stdout
-assert re.search(r"WQY.*yes", fonts), fonts
+assert re.search(r"WenQuanYi\S*\s+TrueType.*\byes\b", fonts), fonts
 print("zh pdf (embedded WQY) ok")
 # Non-embedded CJK font: poppler must find a CJK face through fontconfig (Noto CJK in the root image).
 pdfmetrics.registerFont(UnicodeCIDFont("MSung-Light"))
