@@ -109,7 +109,13 @@ fi
 # traffic. The add-on ran it as an s6 oneshot with no dependency edge — chat
 # stays usable while the video tools install behind it. Same semantics here:
 # non-blocking, non-fatal, sentinel-guarded.
-if [ "${VIDEO_PIPELINE_ENABLED:-true}" = "true" ]; then
+#
+# Skipped outright on an image built with VIDEO_TOOLS=0 (the PaaS edition's
+# base): it has no ffmpeg, Chromium libraries or rclone, so the bootstrap could
+# only download ~720MB that nothing can use. Same guard as the Podman image.
+if [ "${PI_VIDEO_TOOLS_BUILT:-1}" != "1" ]; then
+  log "video pipeline skipped — image built with VIDEO_TOOLS=0 (no ffmpeg, Chromium libraries or rclone)"
+elif [ "${VIDEO_PIPELINE_ENABLED:-true}" = "true" ]; then
   log "video pipeline enabled — bootstrapping in background"
   /usr/local/bin/video-tools-init.sh &
 else

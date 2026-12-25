@@ -24,6 +24,23 @@ class CandidateIdentity(unittest.TestCase):
         self.assertTrue(result['tag'].startswith('sha-'))
         self.assertNotIn('0.3.8', result['tag'])
 
+    def test_full_is_the_default_variant(self):
+        self.assertEqual(candidate.candidate(self.env)['variant'], 'full')
+        self.assertEqual(candidate.candidate({**self.env, 'IMAGE_VARIANT': 'full'})['tag'], 'sha-'+'a'*40+'-123-1')
+
+    def test_slim_dispatch_names_its_own_candidate(self):
+        result = candidate.candidate({**self.env, 'GITHUB_EVENT_NAME': 'workflow_dispatch', 'IMAGE_VARIANT': 'slim'})
+        self.assertEqual(result['variant'], 'slim')
+        self.assertEqual(result['tag'], 'slim-sha-'+'a'*40+'-123-1')
+        self.assertNotEqual(result['tag'], candidate.candidate(self.env)['tag'])
+
+    def test_slim_only_from_a_manual_build_and_unknown_variants_rejected(self):
+        for env in ({**self.env, 'IMAGE_VARIANT': 'slim'},
+                    {**self.env, 'GITHUB_EVENT_NAME': 'workflow_dispatch', 'IMAGE_VARIANT': 'tiny'},
+                    {**self.env, 'GITHUB_EVENT_NAME': 'workflow_dispatch', 'IMAGE_VARIANT': ''}):
+            with self.subTest(env=env), self.assertRaises(AssertionError):
+                candidate.candidate(env)
+
     def test_pr_fork_and_non_main_dispatch_cannot_name_publishable_candidates(self):
         for field, value in [('GITHUB_REPOSITORY','someone/fork'), ('GITHUB_EVENT_NAME','pull_request'),
                              ('GITHUB_REF','refs/heads/feature'), ('GITHUB_SHA','abc'), ('GITHUB_RUN_ID','1;echo unsafe')]:

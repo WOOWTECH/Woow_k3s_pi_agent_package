@@ -9,13 +9,16 @@ assert c['image']=='ghcr.io/woowtech/woow-k3s-pi-agent'
 assert re.fullmatch(r'sha256:[0-9a-f]{64}',c['digest'])
 assert re.fullmatch(r'[0-9a-f]{40}',c['revision'])
 assert c['platforms'] in [['linux/amd64'],['linux/amd64','linux/arm64']]
-print(c['image']+'@'+c['digest']);print(c['revision']);print(' '.join(c['platforms']))
+assert c.get('variant','full') in ('full','slim')
+print(c['image']+'@'+c['digest']);print(c['revision']);print(' '.join(c['platforms']));print(c.get('variant','full'))
 PY
 )
 mapfile -t values <<< "$fields"
 image=${values[0]}
 revision=${values[1]}
 read -ra platforms <<< "${values[2]}"
+variant=${values[3]}
+[[ $variant == full || $variant == slim ]]
 owner="pi-root-qa-$(python3 -c 'import uuid;print(uuid.uuid4().hex)')"
 network='' volume='' containers=()
 cleanup() {
@@ -54,10 +57,13 @@ for index in "${!platforms[@]}"; do
   timeout 300 docker pull --platform "$platform" "$platform_image"
   id=$(docker create --platform "$platform" --label "pi.root.qa=$owner" --network none \
     --memory 3g --cpus 2 --entrypoint bash "$platform_image" -ec \
-    'node /opt/woow/tests/image-startup.mjs; node /opt/woow/tests/image-engine-discovery.mjs; node /opt/woow/tests/image-paseo.mjs; node /opt/woow/tests/image-cli-sharing.mjs; node /opt/woow/tests/image-shared-sync-boundary.mjs')
+    'node /opt/woow/tests/image-startup.mjs; node /opt/woow/tests/image-engine-discovery.mjs; node /opt/woow/tests/image-paseo.mjs; node /opt/woow/tests/image-cli-sharing.mjs; node /opt/woow/tests/image-shared-sync-boundary.mjs; node /opt/woow/tests/image-video-tools.mjs "$1" --start' bash "$variant")
   containers+=("$id")
   actual=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$id")
   [[ $actual == "$revision" ]]
+  # The video-tools label must name the candidate's variant (full=1, slim=0).
+  video_tools=$(docker inspect -f '{{index .Config.Labels "io.woowtech.pi-agent.video-tools"}}' "$id")
+  [[ ($variant == full && $video_tools == 1) || ($variant == slim && $video_tools == 0) ]]
   timeout 480 docker start --attach "$id"
   [[ $(docker inspect -f '{{.State.ExitCode}}' "$id") == 0 ]]
   # Mandatory per-platform installed cold/warm bridge gate; fail before any
@@ -158,7 +164,7 @@ assert all(view['homeUnchanged'] and view['paseoShortcutAbsent'] and view['setti
            and view['settingsTabs'] == ['MCP','Omnigent','Agent Connect','AI 帳號']
            and view['aiAccountsDisabledPage'] and view['paseoStatus'] == 200
            for phase in (first, again) for view in phase['views'])
-checks=[name+':'+p for p in c['platforms'] for name in ['startup','shared-sync-extension-boundary','shared-mcp-cold-warm','managed-sdk-maintenance']]+['settings-gateway:linux/amd64','first-home-desktop','first-home-mobile','restart-persistence']
+checks=[name+':'+p for p in c['platforms'] for name in ['startup','shared-sync-extension-boundary','shared-mcp-cold-warm','managed-sdk-maintenance','video-tools']]+['settings-gateway:linux/amd64','first-home-desktop','first-home-mobile','restart-persistence']
 encoded=json.dumps({'candidate':c,'passed':True,'checks':checks,'browser':[first,again],'maintenance':maintenance},indent=2)+'\n'
 assert len(encoded.encode()) < 100000  # Existing immutable publication receipt limit.
 Path('image-acceptance.json').write_text(encoded)

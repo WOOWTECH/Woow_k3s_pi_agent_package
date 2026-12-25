@@ -15,6 +15,8 @@ import zipfile
 
 REPOSITORY = 'WOOWTECH/Woow_k3s_pi_agent_package'
 IMAGE = 'ghcr.io/woowtech/woow-k3s-pi-agent'
+# variant: (candidate tag prefix, published alias suffix, io.woowtech.pi-agent.video-tools label)
+VARIANTS = {'full': ('', '', '1'), 'slim': ('slim-', '-slim', '0')}
 MEDIA = ('application/vnd.oci.image.index.v1+json',
          'application/vnd.docker.distribution.manifest.list.v2+json',
          'application/vnd.oci.image.manifest.v1+json',
@@ -51,14 +53,19 @@ def promote(run_id, github, registry, expected_revision, now, *, write=False, re
             'candidate revision is not the publication checkout/main revision')
     require(candidate['run_id'] == run_id and candidate['run_attempt'] == run['run_attempt']
             and candidate['event'] == run['event'], 'candidate run/attempt receipt mismatch')
-    require(candidate['tag'] == f'sha-{revision}-{run_id}-{run["run_attempt"]}', 'candidate tag is not unique to this run')
+    # Receipts from before the slim variant carry no field and are the full image.
+    variant = candidate.get('variant', 'full')
+    require(variant in VARIANTS, 'unknown image variant')
+    require(variant == 'full' or run['event'] == 'workflow_dispatch', 'slim candidates come only from a manual build')
+    prefix, suffix, video_tools = VARIANTS[variant]
+    require(candidate['tag'] == f'{prefix}sha-{revision}-{run_id}-{run["run_attempt"]}', 'candidate tag is not unique to this run')
     require(re.fullmatch(r'sha256:[0-9a-f]{64}', candidate['digest']), 'invalid candidate digest')
     require(accepted['candidate'] == candidate, 'acceptance receipt differs from candidate')
     require(accepted['passed'] is True, 'acceptance did not pass')
     platforms = candidate['platforms']
     require(platforms in [['linux/amd64'], ['linux/amd64', 'linux/arm64']], 'unsupported platforms')
     checks = {f'{check}:{platform}' for platform in platforms
-              for check in ('startup', 'shared-sync-extension-boundary', 'shared-mcp-cold-warm')} | {
+              for check in ('startup', 'shared-sync-extension-boundary', 'shared-mcp-cold-warm', 'video-tools')} | {
         'first-home-desktop', 'first-home-mobile', 'restart-persistence'}
     require(checks.issubset(set(accepted['checks'])), 'required image checks missing')
     ref = candidate['ref']
@@ -93,19 +100,22 @@ def promote(run_id, github, registry, expected_revision, now, *, write=False, re
         config_raw = registry.blob(config_digest)
         require(digest(config_raw) == config_digest, 'config digest mismatch')
         config = json.loads(config_raw)
-        require(config['config']['Labels']['org.opencontainers.image.revision'] == revision, 'image revision mismatch')
+        labels = config['config']['Labels']
+        require(labels['org.opencontainers.image.revision'] == revision, 'image revision mismatch')
+        require(labels.get('io.woowtech.pi-agent.video-tools') == video_tools, 'image video-tools build differs from the variant')
         actual_platforms.append(config['os'] + '/' + config['architecture'])
     require(sorted(actual_platforms) == platforms, 'image platforms differ from acceptance')
-    tags = ([version, '.'.join(version.split('.')[:2]), version.split('.')[0]] if tag else []) + ['main', 'latest']
+    stable = version + suffix
+    tags = [t + suffix for t in ([version, '.'.join(version.split('.')[:2]), version.split('.')[0]] if tag else []) + ['main', 'latest']]
     if tag:
-        existing = registry.manifest(version, missing_ok=True)
+        existing = registry.manifest(stable, missing_ok=True)
         require(existing is None or digest(existing[0]) == candidate['digest'], 'stable version already exists with another digest')
     result = dict(candidate=candidate, digest=candidate['digest'], tags=tags, attempted=[], written=[], published=False)
     record(result)
     for target in tags:
         current()  # Also repeated between individual registry writes; there is no multi-tag transaction.
         if write:
-            if target == version:
+            if target == stable:
                 existing = registry.manifest(target, missing_ok=True)
                 require(existing is None or digest(existing[0]) == candidate['digest'], 'stable version changed during publication')
             result['attempted'].append(target)
