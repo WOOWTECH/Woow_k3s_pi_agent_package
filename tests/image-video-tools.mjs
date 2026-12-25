@@ -74,11 +74,13 @@ async function startDecision() {
     child.stderr.setEncoding('utf8').on('data', read);
     child.on('exit', code => { clearTimeout(timer); reject(new Error(`pi-web-start.sh exited (${code}) before deciding:\n${output.slice(-4000)}`)); });
   });
-  // Give a wrongly started background bootstrap time to show itself before stopping.
-  await new Promise(resolve => setTimeout(resolve, 3000));
+  // Give a wrongly started background bootstrap time to log before stopping:
+  // video-tools-init.sh prints its first [video-tools] line at once.
+  await new Promise(resolve => setTimeout(resolve, 1500));
   child.removeAllListeners('exit');
+  const exited = new Promise(resolve => child.once('exit', resolve));
   try { process.kill(-child.pid, 'SIGTERM'); } catch {}
-  await new Promise(resolve => setTimeout(resolve, 1000));
+  await Promise.race([exited, new Promise(resolve => setTimeout(resolve, 2000))]);
   try { process.kill(-child.pid, 'SIGKILL'); } catch {}
   const venv = fs.existsSync(path.join(dir, 'venv'));
   const sentinel = fs.existsSync(path.join(dir, '.video-tools-installed'));
@@ -90,6 +92,8 @@ async function startDecision() {
     assert.equal(decision, 'disabled', `full image with VIDEO_PIPELINE_ENABLED=false must report disabled:\n${output.slice(-4000)}`);
     assert.ok(!bootstrap, 'VIDEO_PIPELINE_ENABLED=false must not start video-tools-init.sh');
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Best effort: the start script may already have started Agent Connect, whose
+  // daemon runs in its own session and can still be writing its state here.
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch {}
   return { videoPipelineEnabled: enabled, decision, venv, sentinel, bootstrap };
 }
