@@ -639,6 +639,15 @@ Bundled software keeps its own licence: `@agegr/pi-web`, `@earendil-works/pi-cod
   <sub>Built by <a href="https://github.com/WOOWTECH">WOOWTECH</a> &bull; Powered by k3s</sub>
 </p>
 
+## Slim build without video tools (`VIDEO_TOOLS=0`) — the base for the PaaS edition
+
+- **What changes.** The Dockerfile has a build argument `VIDEO_TOOLS` (default `1`, the same packages as before). With `0` the image leaves out ffmpeg, `fonts-noto-color-emoji`, the Chromium shared-library set (`libnss3 … libatspi2.0-0`) and rclone. Both builds keep python3/venv/pip and `fonts-noto-cjk` + fontconfig, which office/PDF tools also need for CJK text. It is the same switch as the Podman image's `VIDEO_TOOLS`.
+- **Why.** The PaaS chart always sets `videoPipeline: false`, so none of those tools ever runs for a tenant. Measured on the trial builds of this change (amd64, `docker image inspect`): the full image is 3,312,052,038 bytes, the same as main `e05162e` (3,312,044,878); the slim image is 2,763,617,837 bytes, **523 MiB (16.6 %) smaller**. Installed Debian packages go from 1,162 MiB to 609 MiB.
+- **Recorded in the image.** `PI_VIDEO_TOOLS_BUILT` (environment) and the label `io.woowtech.pi-agent.video-tools` carry the value. On a `0` image `pi-web-start.sh` never starts the video bootstrap, even with `VIDEO_PIPELINE_ENABLED=true` (it logs `video pipeline skipped`), as on Podman.
+- **CI and publication.** `build.yml` has a manual input `variant` (`full` or `slim`, default `full`); push and tag builds stay full. A slim build has its own concurrency group and cache scope (it also reads the full cache), and its candidate tag starts with `slim-`. The publisher writes a slim candidate only to `main-slim` and `latest-slim` (`X.Y.Z-slim`, `X.Y-slim`, `X-slim` for a release tag), never to `main`/`latest`, and only when the label matches the variant. Every candidate now needs the `video-tools:<platform>` acceptance check: `tests/image-video-tools.mjs` checks the package set and runs the real `pi-web-start.sh` (slim with `VIDEO_PIPELINE_ENABLED=true` must log `skipped` and create no venv; full with `false` must log `disabled`).
+- **The internal k3s machines** (`charts/pi-agent`, `videoPipeline.enabled: true`) keep using the full `main` image; nothing changes for them.
+- **PaaS.** The derivative image in `woow-paas/paas-odoo-ci` (`pi-agent/Dockerfile`) moves its `ARG BASE` to the published `main-slim` index digest. Its office/PDF layer (python3-docx, openpyxl, pypdf, reportlab, poppler-utils, fonts-wqy-microhei, bzip2) installs its own dependencies on top.
+
 ## Agent Connect start feedback and the AI 帳號 store — the same files as HA 0.15.42 and Podman 0.12.0-r15
 
 - **Settings → Agent Connect asks every second while a start runs** (it asked 3 s after each answer), still for at most 120 s, and stops as soon as the start is confirmed. On the timelines measured on pi1 on 2026-12-23 「服務已啟動」 shows about 1.4 s sooner on average.

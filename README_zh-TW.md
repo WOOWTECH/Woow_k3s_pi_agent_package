@@ -608,6 +608,15 @@ EOF
   <sub>由 <a href="https://github.com/WOOWTECH">WOOWTECH</a> 用心打造 &bull; 基於 k3s</sub>
 </p>
 
+## 不含影片工具的精簡版（`VIDEO_TOOLS=0`）— PaaS 版的基底
+
+- **改了什麼。** Dockerfile 多一個建置參數 `VIDEO_TOOLS`（預設 `1`，套件跟以前完全一樣）。設成 `0` 時不裝 ffmpeg、`fonts-noto-color-emoji`、Chromium 共用函式庫那組（`libnss3 … libatspi2.0-0`）與 rclone。兩種都保留 python3/venv/pip 與 `fonts-noto-cjk`＋fontconfig（文件／PDF 工具處理中文也要用）。跟 Podman 映像的 `VIDEO_TOOLS` 是同一個開關。
+- **為什麼。** PaaS 的 chart 一律 `videoPipeline: false`，這些工具在租戶上從來不會執行。本變更的試建（amd64，`docker image inspect`）：完整版 3,312,052,038 bytes，與 main `e05162e`（3,312,044,878）相同；精簡版 2,763,617,837 bytes，**少 523 MiB（16.6%）**。已安裝的 Debian 套件從 1,162 MiB 降到 609 MiB。
+- **映像內的紀錄。** 環境變數 `PI_VIDEO_TOOLS_BUILT` 與 label `io.woowtech.pi-agent.video-tools` 記著這個值。`0` 的映像上，`pi-web-start.sh` 就算 `VIDEO_PIPELINE_ENABLED=true` 也不啟動影片工具引導（記錄 `video pipeline skipped`），與 Podman 相同。
+- **CI 與發布。** `build.yml` 手動執行多一個 `variant`（`full`／`slim`，預設 `full`）；push 與 tag 建置照舊是完整版。精簡版有自己的 concurrency 群組與快取 scope（也讀完整版的快取），候選 tag 以 `slim-` 開頭。發布程式只把精簡版候選寫到 `main-slim`、`latest-slim`（release tag 則是 `X.Y.Z-slim`、`X.Y-slim`、`X-slim`），絕不寫 `main`／`latest`，而且 label 必須與 variant 相符。每個候選都要通過新的 `video-tools:<平台>` 驗收：`tests/image-video-tools.mjs` 檢查套件組，並跑真的 `pi-web-start.sh`（精簡版帶 `VIDEO_PIPELINE_ENABLED=true` 必須記錄 `skipped`、不建 venv；完整版帶 `false` 必須記錄 `disabled`）。
+- **內部 k3s 機器**（`charts/pi-agent`，`videoPipeline.enabled: true`）照舊用完整版 `main`，沒有任何改變。
+- **PaaS。** `woow-paas/paas-odoo-ci` 的衍生映像（`pi-agent/Dockerfile`）把 `ARG BASE` 改成發布後的 `main-slim` index digest。它的文件／PDF 層（python3-docx、openpyxl、pypdf、reportlab、poppler-utils、fonts-wqy-microhei、bzip2）會自己裝上需要的相依套件。
+
 ## Agent Connect 啟動回饋與 AI 帳號 store — 與 HA 0.15.42、Podman 0.12.0-r15 相同的檔案
 
 - **設定 → Agent Connect 啟動中每秒查一次狀態**（原本每次回應後再等 3 秒），最長仍是 120 秒，確認啟動後立刻停止查詢。照 2026-12-23 在 pi1 實測的時間線，「服務已啟動」平均早約 1.4 秒出現。
